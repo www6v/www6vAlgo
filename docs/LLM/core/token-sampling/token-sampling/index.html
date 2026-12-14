@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
-<head><script src="/www6vAlgo/livereload.js?mindelay=10&amp;v=2&amp;port=41769&amp;path=www6vAlgo/livereload" data-no-instant defer></script>
+<head>
   <!--
 Made with Book Theme
 https://github.com/alex-shpak/hugo-book
@@ -11,7 +11,7 @@ https://github.com/alex-shpak/hugo-book
 <meta name="description" content="Token 采样方法（Token Sampling Methods）# 概述# 生成式大语言模型（LLM）将输入和输出文本理解为“token”序列；这些 token 可以是单词，也可以是标点符号或单词的一部分。 LLM 提供若干 token 选择参数，用以控制推理/运行时输出的随机性。选择输出 token 的方法（具体称为 token 采样方法 或 解码策略），是语言模型文本生成中的一个核心概念。 从技术底层来看，token 采样的核心是：模型不断生成一个称为概率分布的数学函数，用于决定下一个 token（例如单词）——这一决策会考虑所有先前已输出的 token。简单来说，LLM 在生成文本时执行的是采样：即根据条件概率分布随机选择下一个单词。 以 OpenAI 托管的系统（例如 ChatGPT）为例：在生成概率分布后，OpenAI 的服务器会根据该分布进行 token 采样。该过程存在一定随机性，因此相同的输入提示可能产生不同的输出。 本指南将介绍不同的 token 采样方法及相关概念，包括：温度（Temperature）、贪心解码、穷举搜索解码、束搜索、Top-$k$、Top-$p$（核心采样）以及 Min-$p$。 背景# 自回归解码（Autoregressive Decoding）# 在使用语言模型生成文本序列时，我们通常从一段文本前缀（即提示 prompt）开始，然后按以下步骤循环： 使用语言模型预测下一个 token； 将该 token 加入当前输入序列； 重复上述过程。 通过这种持续生成下一个 token 的方式（即 自回归解码），我们可以生成整个文本序列（见下图；来源）。 Token 概率# 那么，我们该如何选择/预测下一个 token（即上述第 1 步）？ 语言模型并不直接输出下一个 token，而是输出一个所有可能 token 的概率分布。简言之，LLM 本质上是在词汇表（所有唯一 token 的集合）上进行分类任务的神经网络。 基于该概率分布，我们可以采用多种策略来选择下一个 token。例如，后文将介绍的贪心解码（greedy decoding）直接选择概率最高的 token 作为下一个输出。 Logits 与 Softmax# LLM 通过 logits 向量 $\mathbf{z} = (z_1, \dots, z_n)$ 表示类别打分，并使用 softmax 函数 将其转化为概率向量 $\mathbf{q} = (q_1, \dots, q_n)$： $$ q_i = \frac{\exp(z_i)}{\sum_j \exp(z_j)} $$ Softmax 函数通过对 logits 取指数并归一化，使得模型在每个时间步的输出均落在 $[0, 1]$ 区间，且总和为 1，从而便于将输出解释为概率（见下图；来源）。 ">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343a40">
-<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:41769/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://www6v.github.io/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/">
   <meta property="og:site_name" content="LLM 算法">
   <meta property="og:title" content="(翻译)token sampling">
   <meta property="og:description" content="Token 采样方法（Token Sampling Methods）# 概述# 生成式大语言模型（LLM）将输入和输出文本理解为“token”序列；这些 token 可以是单词，也可以是标点符号或单词的一部分。 LLM 提供若干 token 选择参数，用以控制推理/运行时输出的随机性。选择输出 token 的方法（具体称为 token 采样方法 或 解码策略），是语言模型文本生成中的一个核心概念。 从技术底层来看，token 采样的核心是：模型不断生成一个称为概率分布的数学函数，用于决定下一个 token（例如单词）——这一决策会考虑所有先前已输出的 token。简单来说，LLM 在生成文本时执行的是采样：即根据条件概率分布随机选择下一个单词。 以 OpenAI 托管的系统（例如 ChatGPT）为例：在生成概率分布后，OpenAI 的服务器会根据该分布进行 token 采样。该过程存在一定随机性，因此相同的输入提示可能产生不同的输出。 本指南将介绍不同的 token 采样方法及相关概念，包括：温度（Temperature）、贪心解码、穷举搜索解码、束搜索、Top-$k$、Top-$p$（核心采样）以及 Min-$p$。 背景# 自回归解码（Autoregressive Decoding）# 在使用语言模型生成文本序列时，我们通常从一段文本前缀（即提示 prompt）开始，然后按以下步骤循环： 使用语言模型预测下一个 token； 将该 token 加入当前输入序列； 重复上述过程。 通过这种持续生成下一个 token 的方式（即 自回归解码），我们可以生成整个文本序列（见下图；来源）。 Token 概率# 那么，我们该如何选择/预测下一个 token（即上述第 1 步）？ 语言模型并不直接输出下一个 token，而是输出一个所有可能 token 的概率分布。简言之，LLM 本质上是在词汇表（所有唯一 token 的集合）上进行分类任务的神经网络。 基于该概率分布，我们可以采用多种策略来选择下一个 token。例如，后文将介绍的贪心解码（greedy decoding）直接选择概率最高的 token 作为下一个输出。 Logits 与 Softmax# LLM 通过 logits 向量 $\mathbf{z} = (z_1, \dots, z_n)$ 表示类别打分，并使用 softmax 函数 将其转化为概率向量 $\mathbf{q} = (q_1, \dots, q_n)$： $$ q_i = \frac{\exp(z_i)}{\sum_j \exp(z_j)} $$ Softmax 函数通过对 logits 取指数并归一化，使得模型在每个时间步的输出均落在 $[0, 1]$ 区间，且总和为 1，从而便于将输出解释为概率（见下图；来源）。">
@@ -26,7 +26,7 @@ https://github.com/alex-shpak/hugo-book
 <title>(翻译)token sampling | LLM 算法</title>
 <link rel="icon" href="/www6vAlgo/favicon.png" >
 <link rel="manifest" href="/www6vAlgo/manifest.json">
-<link rel="canonical" href="http://localhost:41769/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/">
+<link rel="canonical" href="https://www6v.github.io/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/">
 <link rel="stylesheet" href="/www6vAlgo/book.min.cc2c524ed250aac81b23d1f4af87344917b325208841feca0968fe450f570575.css" integrity="sha256-zCxSTtJQqsgbI9H0r4c0SRezJSCIQf7KCWj&#43;RQ9XBXU=" crossorigin="anonymous">
 
 
@@ -34,7 +34,7 @@ https://github.com/alex-shpak/hugo-book
   <script defer src="/www6vAlgo/en.search.min.55e674a7ab83d51b2ead301cf45f2d6472ef48c05ddb8cf6e4c8ea119f55c10b.js" integrity="sha256-VeZ0p6uD1RsurTAc9F8tZHLvSMBd24z25MjqEZ9VwQs=" crossorigin="anonymous"></script>
 
 
-<link rel="alternate" type="application/rss+xml" href="http://localhost:41769/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/index.xml" title="LLM 算法" />
+<link rel="alternate" type="application/rss+xml" href="https://www6v.github.io/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/index.xml" title="LLM 算法" />
 
   
 </head>

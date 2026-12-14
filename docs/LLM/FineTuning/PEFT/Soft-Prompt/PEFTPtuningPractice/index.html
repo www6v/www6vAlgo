@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
-<head><script src="/www6vAlgo/livereload.js?mindelay=10&amp;v=2&amp;port=41769&amp;path=www6vAlgo/livereload" data-no-instant defer></script>
+<head>
   <!--
 Made with Book Theme
 https://github.com/alex-shpak/hugo-book
@@ -12,7 +12,7 @@ https://github.com/alex-shpak/hugo-book
 最佳实践[1]# 要看losss, 也要看业务的loss 生成模型常用的评价方法 BLEU 能评估流畅度** 结果都是流畅的前提下，ROUGE 反应参照句中多少内容被生成的句子包含（召回） 垂直模型 stf之后失去通用能力 要有通用能力, 需要pre-train和STF中都融入通用的语料 每个模型的学习率lr不一样 chatglm的学习率 LR=2e-2 学习率# 改的特别大 模型训练的时候会震荡 改的特别小 模型训练的时候会收敛非常慢 参考# 《13-基于 ChatGLM2的 Fine-tuning 实战》 AI 大模型全栈工程师培养计划 2期 train_pt2.sh git 基于法律文本的chatglm的p-tuning train_pt2.sh git 基于法律文本的chatglm-2的P-tuning v2 课件 bili有相关的总结的视频 ">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343a40">
-<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:41769/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://www6v.github.io/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/">
   <meta property="og:site_name" content="LLM 算法">
   <meta property="og:title" content="(实战)PEFT P-Tuning">
   <meta property="og:description" content="最佳实践[1]# 要看losss, 也要看业务的loss 生成模型常用的评价方法 BLEU 能评估流畅度** 结果都是流畅的前提下，ROUGE 反应参照句中多少内容被生成的句子包含（召回） 垂直模型 stf之后失去通用能力 要有通用能力, 需要pre-train和STF中都融入通用的语料 每个模型的学习率lr不一样 chatglm的学习率 LR=2e-2 学习率# 改的特别大 模型训练的时候会震荡 改的特别小 模型训练的时候会收敛非常慢 参考# 《13-基于 ChatGLM2的 Fine-tuning 实战》 AI 大模型全栈工程师培养计划 2期 train_pt2.sh git 基于法律文本的chatglm的p-tuning train_pt2.sh git 基于法律文本的chatglm-2的P-tuning v2 课件 bili有相关的总结的视频">
@@ -30,7 +30,7 @@ https://github.com/alex-shpak/hugo-book
 <title>(实战)PEFT P-Tuning | LLM 算法</title>
 <link rel="icon" href="/www6vAlgo/favicon.png" >
 <link rel="manifest" href="/www6vAlgo/manifest.json">
-<link rel="canonical" href="http://localhost:41769/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/">
+<link rel="canonical" href="https://www6v.github.io/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/">
 <link rel="stylesheet" href="/www6vAlgo/book.min.cc2c524ed250aac81b23d1f4af87344917b325208841feca0968fe450f570575.css" integrity="sha256-zCxSTtJQqsgbI9H0r4c0SRezJSCIQf7KCWj&#43;RQ9XBXU=" crossorigin="anonymous">
 
 
@@ -38,7 +38,7 @@ https://github.com/alex-shpak/hugo-book
   <script defer src="/www6vAlgo/en.search.min.55e674a7ab83d51b2ead301cf45f2d6472ef48c05ddb8cf6e4c8ea119f55c10b.js" integrity="sha256-VeZ0p6uD1RsurTAc9F8tZHLvSMBd24z25MjqEZ9VwQs=" crossorigin="anonymous"></script>
 
 
-<link rel="alternate" type="application/rss+xml" href="http://localhost:41769/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/index.xml" title="LLM 算法" />
+<link rel="alternate" type="application/rss+xml" href="https://www6v.github.io/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/index.xml" title="LLM 算法" />
 
   
 </head>
