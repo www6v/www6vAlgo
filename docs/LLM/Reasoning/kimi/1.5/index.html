@@ -1,97 +1,63 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
-<head>
-  <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="
-  📌 0. 背景
-  #
-
-
-Kimi-K1.5 与 DeepSeek-R1 几乎同步发布（2025-01-20），二者推理能力均达到 OpenAI o1 水平。
-Kimi-K1.5 是多模态模型；DeepSeek-R1 仅文本。
-相比 DeepSeek-R1，Kimi-K1.5 技术报告披露了更多可落地的算法细节，尤其在 RL 数据构建、评估、采样方面极具参考价值。
-
-
-
-  🧱 1. 整体架构
-  #
-
-采用标准三阶段流程：
-Pre-training → SFT → Reinforcement Learning（RL）
-
-（图源：木尧｜知乎）
-
-
-  🔤 2. 预训练（Pre-training）
-  #
-
-分三阶段：
-
-  阶段一：视觉-语言预训练
-  #
-
-
-先训纯语言模型（LLM），再逐步加入多模态数据；
-Vision tower 独立训练，初期不更新 LLM 参数；
-后期图文交织数据从 0% → 30%，逐步放开 LLM 更新。
-
-
-  阶段二：冷却（Cooling）阶段
-  #
-
-
-用精选 &#43; 合成数据（QA 对）巩固推理/知识能力；
-合成方式：用专有模型生成 → 拒绝采样保质量。
-
-
-  阶段三：长上下文激活
-  #
-
-
-目标：支持 131,072 token 上下文；
-关键技术：
-
-过采样 long-context 数据：40% 全注意力 &#43; 60% partial attention；
-渐进训练：4k → 32k → 128k；
-RoPE base 频率设为 1,000,000（更大上下文需更高频率）。
-
-
-
-">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343a40">
-<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://www6v.github.io/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/">
-  <meta property="og:site_name" content="LLM 算法">
-  <meta property="og:title" content="Kimi1.5">
-  <meta property="og:description" content="📌 0. 背景 # Kimi-K1.5 与 DeepSeek-R1 几乎同步发布（2025-01-20），二者推理能力均达到 OpenAI o1 水平。 Kimi-K1.5 是多模态模型；DeepSeek-R1 仅文本。 相比 DeepSeek-R1，Kimi-K1.5 技术报告披露了更多可落地的算法细节，尤其在 RL 数据构建、评估、采样方面极具参考价值。 🧱 1. 整体架构 # 采用标准三阶段流程：
-Pre-training → SFT → Reinforcement Learning（RL）
-（图源：木尧｜知乎）
-🔤 2. 预训练（Pre-training） # 分三阶段：
-阶段一：视觉-语言预训练 # 先训纯语言模型（LLM），再逐步加入多模态数据； Vision tower 独立训练，初期不更新 LLM 参数； 后期图文交织数据从 0% → 30%，逐步放开 LLM 更新。 阶段二：冷却（Cooling）阶段 # 用精选 &#43; 合成数据（QA 对）巩固推理/知识能力； 合成方式：用专有模型生成 → 拒绝采样保质量。 阶段三：长上下文激活 # 目标：支持 131,072 token 上下文； 关键技术： 过采样 long-context 数据：40% 全注意力 &#43; 60% partial attention； 渐进训练：4k → 32k → 128k； RoPE base 频率设为 1,000,000（更大上下文需更高频率）。">
-  <meta property="og:locale" content="en">
-  <meta property="og:type" content="website">
-<title>Kimi1.5 | LLM 算法</title>
-<link rel="icon" href="/www6vAlgo/favicon.png" >
-<link rel="manifest" href="/www6vAlgo/manifest.json">
-<link rel="canonical" href="https://www6v.github.io/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/">
-<link rel="stylesheet" href="/www6vAlgo/book.min.6c8b9d2a1fc95075ed7da46ca81060b39add8fff6741ac51259f768929281e2c.css" integrity="sha256-bIudKh/JUHXtfaRsqBBgs5rdj/9nQaxRJZ92iSkoHiw=" crossorigin="anonymous">
-  <script defer src="/www6vAlgo/fuse.min.js"></script>
-  <script defer src="/www6vAlgo/en.search.min.c6bdae82854efb1639987bb145d4642e7a44cb83dbd9d54b517eef198185e5e6.js" integrity="sha256-xr2ugoVO&#43;xY5mHuxRdRkLnpEy4Pb2dVLUX7vGYGF5eY=" crossorigin="anonymous"></script>
-<link rel="alternate" type="application/rss+xml" href="https://www6v.github.io/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/index.xml" title="LLM 算法" />
-<!--
+<head><script src="/www6vAlgo/livereload.js?mindelay=10&amp;v=2&amp;port=41769&amp;path=www6vAlgo/livereload" data-no-instant defer></script>
+  <!--
 Made with Book Theme
 https://github.com/alex-shpak/hugo-book
 -->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="📌 0. 背景# Kimi-K1.5 与 DeepSeek-R1 几乎同步发布（2025-01-20），二者推理能力均达到 OpenAI o1 水平。 Kimi-K1.5 是多模态模型；DeepSeek-R1 仅文本。 相比 DeepSeek-R1，Kimi-K1.5 技术报告披露了更多可落地的算法细节，尤其在 RL 数据构建、评估、采样方面极具参考价值。 🧱 1. 整体架构# 采用标准三阶段流程：
+Pre-training → SFT → Reinforcement Learning（RL）
+（图源：木尧｜知乎）
+🔤 2. 预训练（Pre-training）# 分三阶段：
+阶段一：视觉-语言预训练# 先训纯语言模型（LLM），再逐步加入多模态数据； Vision tower 独立训练，初期不更新 LLM 参数； 后期图文交织数据从 0% → 30%，逐步放开 LLM 更新。 阶段二：冷却（Cooling）阶段# 用精选 &#43; 合成数据（QA 对）巩固推理/知识能力； 合成方式：用专有模型生成 → 拒绝采样保质量。 阶段三：长上下文激活# 目标：支持 131,072 token 上下文； 关键技术： 过采样 long-context 数据：40% 全注意力 &#43; 60% partial attention； 渐进训练：4k → 32k → 128k； RoPE base 频率设为 1,000,000（更大上下文需更高频率）。 ">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343a40">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:41769/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/">
+  <meta property="og:site_name" content="LLM 算法">
+  <meta property="og:title" content="Kimi1.5">
+  <meta property="og:description" content="📌 0. 背景# Kimi-K1.5 与 DeepSeek-R1 几乎同步发布（2025-01-20），二者推理能力均达到 OpenAI o1 水平。 Kimi-K1.5 是多模态模型；DeepSeek-R1 仅文本。 相比 DeepSeek-R1，Kimi-K1.5 技术报告披露了更多可落地的算法细节，尤其在 RL 数据构建、评估、采样方面极具参考价值。 🧱 1. 整体架构# 采用标准三阶段流程：
+Pre-training → SFT → Reinforcement Learning（RL）
+（图源：木尧｜知乎）
+🔤 2. 预训练（Pre-training）# 分三阶段：
+阶段一：视觉-语言预训练# 先训纯语言模型（LLM），再逐步加入多模态数据； Vision tower 独立训练，初期不更新 LLM 参数； 后期图文交织数据从 0% → 30%，逐步放开 LLM 更新。 阶段二：冷却（Cooling）阶段# 用精选 &#43; 合成数据（QA 对）巩固推理/知识能力； 合成方式：用专有模型生成 → 拒绝采样保质量。 阶段三：长上下文激活# 目标：支持 131,072 token 上下文； 关键技术： 过采样 long-context 数据：40% 全注意力 &#43; 60% partial attention； 渐进训练：4k → 32k → 128k； RoPE base 频率设为 1,000,000（更大上下文需更高频率）。">
+  <meta property="og:locale" content="en">
+  <meta property="og:type" content="website">
+
+
+  <meta itemprop="name" content="Kimi1.5">
+  <meta itemprop="description" content="📌 0. 背景# Kimi-K1.5 与 DeepSeek-R1 几乎同步发布（2025-01-20），二者推理能力均达到 OpenAI o1 水平。 Kimi-K1.5 是多模态模型；DeepSeek-R1 仅文本。 相比 DeepSeek-R1，Kimi-K1.5 技术报告披露了更多可落地的算法细节，尤其在 RL 数据构建、评估、采样方面极具参考价值。 🧱 1. 整体架构# 采用标准三阶段流程：
+Pre-training → SFT → Reinforcement Learning（RL）
+（图源：木尧｜知乎）
+🔤 2. 预训练（Pre-training）# 分三阶段：
+阶段一：视觉-语言预训练# 先训纯语言模型（LLM），再逐步加入多模态数据； Vision tower 独立训练，初期不更新 LLM 参数； 后期图文交织数据从 0% → 30%，逐步放开 LLM 更新。 阶段二：冷却（Cooling）阶段# 用精选 &#43; 合成数据（QA 对）巩固推理/知识能力； 合成方式：用专有模型生成 → 拒绝采样保质量。 阶段三：长上下文激活# 目标：支持 131,072 token 上下文； 关键技术： 过采样 long-context 数据：40% 全注意力 &#43; 60% partial attention； 渐进训练：4k → 32k → 128k； RoPE base 频率设为 1,000,000（更大上下文需更高频率）。">
+  <meta itemprop="wordCount" content="374">
+
+<title>Kimi1.5 | LLM 算法</title>
+<link rel="icon" href="/www6vAlgo/favicon.png" >
+<link rel="manifest" href="/www6vAlgo/manifest.json">
+<link rel="canonical" href="http://localhost:41769/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/">
+<link rel="stylesheet" href="/www6vAlgo/book.min.cc2c524ed250aac81b23d1f4af87344917b325208841feca0968fe450f570575.css" integrity="sha256-zCxSTtJQqsgbI9H0r4c0SRezJSCIQf7KCWj&#43;RQ9XBXU=" crossorigin="anonymous">
+
+
+  <script defer src="/www6vAlgo/fuse.min.js"></script>
+  <script defer src="/www6vAlgo/en.search.min.55e674a7ab83d51b2ead301cf45f2d6472ef48c05ddb8cf6e4c8ea119f55c10b.js" integrity="sha256-VeZ0p6uD1RsurTAc9F8tZHLvSMBd24z25MjqEZ9VwQs=" crossorigin="anonymous"></script>
+
+
+<link rel="alternate" type="application/rss+xml" href="http://localhost:41769/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/index.xml" title="LLM 算法" />
+
   
 </head>
-<body dir="ltr">
+<body dir="ltr" class="book-kind-section book-type-docs">
   <input type="checkbox" class="hidden toggle" id="menu-control" />
   <input type="checkbox" class="hidden toggle" id="toc-control" />
   <main class="container flex">
-    <aside class="book-menu">
-      <div class="book-menu-content">
-        
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
   <nav>
 <h2 class="book-brand">
   <a class="flex align-center" href="/www6vAlgo/"><span>LLM 算法</span>
@@ -100,7 +66,10 @@ https://github.com/alex-shpak/hugo-book
 
 
 <div class="book-search hidden">
-  <input type="text" id="book-search-input" placeholder="Search" aria-label="Search" maxlength="64" data-hotkeys="s/" />
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
   <div class="book-search-spinner hidden"></div>
   <ul id="book-search-results"></ul>
 </div>
@@ -118,8 +87,6 @@ https://github.com/alex-shpak/hugo-book
 
 
 
-
-
   
   <ul>
     
@@ -130,9 +97,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-ca51f083a72ceb6f7ce7aac637ec4cff" class="toggle"  />
-    <label for="section-ca51f083a72ceb6f7ce7aac637ec4cff" class="flex justify-between">
-      <a role="button" class="">DeepLearning</a>
+    <input type="checkbox" id="section-d2e63d23b29cfc28b3bf650ee082da12" class="toggle"  />
+    <label for="section-d2e63d23b29cfc28b3bf650ee082da12" class="flex">
+      <a role="button" class="">
+        DeepLearning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -146,9 +115,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-ca800fece441ac3e580321c74f3e9d49" class="toggle"  />
-    <label for="section-ca800fece441ac3e580321c74f3e9d49" class="flex justify-between">
-      <a role="button" class="">basic</a>
+    <input type="checkbox" id="section-6605eaa8f449afdbde6e77fa8eedcb0b" class="toggle"  />
+    <label for="section-6605eaa8f449afdbde6e77fa8eedcb0b" class="flex">
+      <a role="button" class="">
+        basic</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -162,7 +133,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeepLearning/" class="">Deep Learning</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeepLearning/" class="">
+      Deep Learning</a>
   
 
           
@@ -180,7 +152,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningForwardBackward/" class="">(原理&amp;实战)前向/反向传播</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningForwardBackward/" class="">
+      (原理&amp;实战)前向/反向传播</a>
   
 
           
@@ -198,7 +171,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningLoss/" class="">(原理&amp;实战)交叉熵损失</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningLoss/" class="">
+      (原理&amp;实战)交叉熵损失</a>
   
 
           
@@ -216,7 +190,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningOverfitting/" class="">(原理)过拟合</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningOverfitting/" class="">
+      (原理)过拟合</a>
   
 
           
@@ -234,7 +209,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/Pytorch/" class="">(实战)PyTorch</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/Pytorch/" class="">
+      (实战)PyTorch</a>
   
 
           
@@ -257,9 +233,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1a190617d0c8a17ae9ae2d3ed30bd150" class="toggle"  />
-    <label for="section-1a190617d0c8a17ae9ae2d3ed30bd150" class="flex justify-between">
-      <a role="button" class="">正则化</a>
+    <input type="checkbox" id="section-2e7de56959fd17c93ef3617d87d33a2c" class="toggle"  />
+    <label for="section-2e7de56959fd17c93ef3617d87d33a2c" class="flex">
+      <a role="button" class="">
+        正则化</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -273,7 +251,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/WeightDecay/" class="">(原理&amp;实战)权重衰减</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/WeightDecay/" class="">
+      (原理&amp;实战)权重衰减</a>
   
 
           
@@ -291,7 +270,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/Dropout/" class="">(原理&amp;实战)Dropout</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/Dropout/" class="">
+      (原理&amp;实战)Dropout</a>
   
 
           
@@ -314,9 +294,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1424866912bd75b061251f3b3e940596" class="toggle"  />
-    <label for="section-1424866912bd75b061251f3b3e940596" class="flex justify-between">
-      <a role="button" class="">网络优化</a>
+    <input type="checkbox" id="section-f2e8020e001a6b0ba870e31c065d7d65" class="toggle"  />
+    <label for="section-f2e8020e001a6b0ba870e31c065d7d65" class="flex">
+      <a role="button" class="">
+        网络优化</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -330,7 +312,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningLearningRate/" class="">(原理)学习率</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningLearningRate/" class="">
+      (原理)学习率</a>
   
 
           
@@ -348,7 +331,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningBatchsize/" class="">(原理)Batchsize</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningBatchsize/" class="">
+      (原理)Batchsize</a>
   
 
           
@@ -366,7 +350,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningNorm/" class="">规范化 Norm</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningNorm/" class="">
+      规范化 Norm</a>
   
 
           
@@ -384,7 +369,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningGradOpt/" class="">(原理)梯度优化</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningGradOpt/" class="">
+      (原理)梯度优化</a>
   
 
           
@@ -407,9 +393,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d175a581e6d1d294c2886df9f4e638fd" class="toggle"  />
-    <label for="section-d175a581e6d1d294c2886df9f4e638fd" class="flex justify-between">
-      <a role="button" class="">Transformer</a>
+    <input type="checkbox" id="section-22df41bc6b3a3a1c0dde8c824d049244" class="toggle"  />
+    <label for="section-22df41bc6b3a3a1c0dde8c824d049244" class="flex">
+      <a role="button" class="">
+        Transformer</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -423,7 +411,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Transformer/" class="">(原理)Transformer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Transformer/" class="">
+      (原理)Transformer</a>
   
 
           
@@ -441,7 +430,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/SelfAttention/" class="">(原理)Self-Attention</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/SelfAttention/" class="">
+      (原理)Self-Attention</a>
   
 
           
@@ -459,7 +449,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/ModelGQA/" class="">(原理)GQA</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/ModelGQA/" class="">
+      (原理)GQA</a>
   
 
           
@@ -477,7 +468,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TransformerCode/" class="">(实战)Transformer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TransformerCode/" class="">
+      (实战)Transformer</a>
   
 
           
@@ -495,7 +487,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TrainTokenizer/" class="">Tokenizer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TrainTokenizer/" class="">
+      Tokenizer</a>
   
 
           
@@ -513,9 +506,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-986dec1b5e65fdcdcaa6d6a6bdce0c55" class="toggle"  />
-    <label for="section-986dec1b5e65fdcdcaa6d6a6bdce0c55" class="flex justify-between">
-      <a role="button" class="">Embedding</a>
+    <input type="checkbox" id="section-d1b70874acbcadd904a98ddabaa65711" class="toggle"  />
+    <label for="section-d1b70874acbcadd904a98ddabaa65711" class="flex">
+      <a role="button" class="">
+        Embedding</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -529,7 +524,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/survey/" class="">(Survey)Embedding</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/survey/" class="">
+      (Survey)Embedding</a>
   
 
           
@@ -547,617 +543,14 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/Embedding/" class="">(原理)Embedding</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/Embedding/" class="">
+      (原理)Embedding</a>
   
 
           
   <ul>
     
   </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li class="book-section-flat" >
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-47d8239bc563cf0526676851b768f952" class="toggle"  />
-    <label for="section-47d8239bc563cf0526676851b768f952" class="flex justify-between">
-      <a role="button" class="">机器学习</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLData/" class="">机器学习-数据</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLModel/" class="">机器学习-模型</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li class="book-section-flat" >
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-4e4529562f8a7b2d9d29129d5ea9bac5" class="toggle"  />
-    <label for="section-4e4529562f8a7b2d9d29129d5ea9bac5" class="flex justify-between">
-      <a role="button" class="">Agent</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-60b219d176761004985eb3d1d13b669b" class="toggle"  />
-    <label for="section-60b219d176761004985eb3d1d13b669b" class="flex justify-between">
-      <a role="button" class="">Deep Research</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-f0f072a0394d584d8a25ad8b8d2e588d" class="toggle"  />
-    <label for="section-f0f072a0394d584d8a25ad8b8d2e588d" class="flex justify-between">
-      <a role="button" class="">Survey</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/Survey/" class="">Survey</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/TongyiDeepresearchNT/" class="">(NT)Tongyi DeepResearch</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-2b697507cc5afe0d0d3a9e33baa16d54" class="toggle"  />
-    <label for="section-2b697507cc5afe0d0d3a9e33baa16d54" class="flex justify-between">
-      <a role="button" class="">Search</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Search-R1/" class="">Search-R1</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/websailer/" class="">WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Kimi-Researcher/" class="">Kimi-Researcher</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/A1websailer/" class="">(A1)WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/NTwebsailer/" class="">(NT)WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ea73c6f1ab732373f29d955cc823fb27" class="toggle"  />
-    <label for="section-ea73c6f1ab732373f29d955cc823fb27" class="flex justify-between">
-      <a role="button" class="">Agentic RL</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-0d41075c5b4525f04c44a1ab283f6633" class="toggle"  />
-    <label for="section-0d41075c5b4525f04c44a1ab283f6633" class="flex justify-between">
-      <a role="button" class="">Survey</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/survey/survey/" class="">(Survey)Agentic RL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-e93f77db75a578ffc7c9756362505d3f" class="toggle"  />
-    <label for="section-e93f77db75a578ffc7c9756362505d3f" class="flex justify-between">
-      <a role="button" class="">Tool</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/OTC/" class="">OTC</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ReTool/" class="">ReTool</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ToolRL/" class="">ToolRL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ae322d2a9ee4cad39082f50bf62a89c2" class="toggle"  />
-    <label for="section-ae322d2a9ee4cad39082f50bf62a89c2" class="flex justify-between">
-      <a role="button" class="">infra</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/ROLL/" class="">(原理&amp;实践)ROLL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ab5ee90ca06130a7d987b7c7a73b3f78" class="toggle"  />
-    <label for="section-ab5ee90ca06130a7d987b7c7a73b3f78" class="flex justify-between">
-      <a role="button" class="">verl</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verlA1/" class="">(A1)veRL架构</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verl/" class="">HybridFlow[veRL]</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verl_rewardA1/" class="">(A1)veRL自定义奖励计算</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/veRLConfig/" class="">(原理&amp;实战)veRL Config</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-f9253511c5ccbde840cbc205d12226df" class="toggle"  />
-    <label for="section-f9253511c5ccbde840cbc205d12226df" class="flex justify-between">
-      <a role="button" class="">AREAL</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-NT/" class="">(NT)AREAL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL/" class="">(原理|实践)AREAL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/" class="">AREAL partial-rollout</a>
-  
 
         </li>
       
@@ -1184,9 +577,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-8289f046e5a8f2479317b06c48dded09" class="toggle"  />
-    <label for="section-8289f046e5a8f2479317b06c48dded09" class="flex justify-between">
-      <a role="button" class="">强化学习</a>
+    <input type="checkbox" id="section-6f2f48fc2c6a928674b03eb6f9d140cb" class="toggle"  />
+    <label for="section-6f2f48fc2c6a928674b03eb6f9d140cb" class="flex">
+      <a role="button" class="">
+        机器学习</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1200,9 +595,54 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-fd4324249788d4f101352645b9815095" class="toggle"  />
-    <label for="section-fd4324249788d4f101352645b9815095" class="flex justify-between">
-      <a role="button" class="">Core</a>
+    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLData/" class="">
+      机器学习-数据</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLModel/" class="">
+      机器学习-模型</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li class="book-section-flat" >
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-65f09663c316fb5a9d0360f96ccd7c5b" class="toggle"  />
+    <label for="section-65f09663c316fb5a9d0360f96ccd7c5b" class="flex">
+      <a role="button" class="">
+        Agent</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1216,9 +656,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-a4b91a8ec30520aa20445e5046653468" class="toggle"  />
-    <label for="section-a4b91a8ec30520aa20445e5046653468" class="flex justify-between">
-      <a role="button" class="">PPO family</a>
+    <input type="checkbox" id="section-3aa681e3174115388299925d90d06d43" class="toggle"  />
+    <label for="section-3aa681e3174115388299925d90d06d43" class="flex">
+      <a role="button" class="">
+        Deep Research</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1232,68 +674,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO/" class="">(原理)PPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO1/" class="">(原理)PPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/RewardModel/" class="">(原理|实现)PPO-RewardModel</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-792edea28c7fa6c149b193954c187e3e" class="toggle"  />
-    <label for="section-792edea28c7fa6c149b193954c187e3e" class="flex justify-between">
-      <a role="button" class="">GRPO Family</a>
+    <input type="checkbox" id="section-ced73a82b127c00075e05dcd39d2ca3a" class="toggle"  />
+    <label for="section-ced73a82b127c00075e05dcd39d2ca3a" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1307,7 +692,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPODeepseek/" class="">(实战)GRPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/Survey/" class="">
+      Survey</a>
   
 
           
@@ -1325,25 +711,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPO/" class="">(原理)GRPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/DAPO/" class="">(原理)DAPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/TongyiDeepresearchNT/" class="">
+      (NT)Tongyi DeepResearch</a>
   
 
           
@@ -1366,7 +735,26 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/compare/" class="">(原理) 综述</a>
+    <input type="checkbox" id="section-6312a7805bfd9d31ada80d32414247b6" class="toggle"  />
+    <label for="section-6312a7805bfd9d31ada80d32414247b6" class="flex">
+      <a role="button" class="">
+        Search</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Search-R1/" class="">
+      Search-R1</a>
   
 
           
@@ -1384,7 +772,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/DPO/" class="">(原理|实现)DPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/websailer/" class="">
+      WebSailor</a>
   
 
           
@@ -1402,7 +791,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/unified/" class="">unified paradigm</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Kimi-Researcher/" class="">
+      Kimi-Researcher</a>
   
 
           
@@ -1420,7 +810,675 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/RLVR/" class="">RLVR</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/A1websailer/" class="">
+      (A1)WebSailor</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/NTwebsailer/" class="">
+      (NT)WebSailor</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-a5be3cf2b8c00e8acf5cc6f8ea2f4963" class="toggle"  />
+    <label for="section-a5be3cf2b8c00e8acf5cc6f8ea2f4963" class="flex">
+      <a role="button" class="">
+        Agentic RL</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3320363b6f4962c864e4eda0cf576c3c" class="toggle"  />
+    <label for="section-3320363b6f4962c864e4eda0cf576c3c" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/survey/survey/" class="">
+      (Survey)Agentic RL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-be64275b84f52939b73d85a4b0c8b13d" class="toggle"  />
+    <label for="section-be64275b84f52939b73d85a4b0c8b13d" class="flex">
+      <a role="button" class="">
+        Tool</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/OTC/" class="">
+      OTC</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ReTool/" class="">
+      ReTool</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ToolRL/" class="">
+      ToolRL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e37d32e0b32f8ea10de0dff8a962d406" class="toggle"  />
+    <label for="section-e37d32e0b32f8ea10de0dff8a962d406" class="flex">
+      <a role="button" class="">
+        infra</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/ROLL/" class="">
+      (原理&amp;实践)ROLL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-57293341230541d5818b52203a315c24" class="toggle"  />
+    <label for="section-57293341230541d5818b52203a315c24" class="flex">
+      <a role="button" class="">
+        verl</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verlA1/" class="">
+      (A1)veRL架构</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verl/" class="">
+      HybridFlow[veRL]</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verl_rewardA1/" class="">
+      (A1)veRL自定义奖励计算</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/veRLConfig/" class="">
+      (原理&amp;实战)veRL Config</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4c86a64de2b7e7589301857005cb3d95" class="toggle"  />
+    <label for="section-4c86a64de2b7e7589301857005cb3d95" class="flex">
+      <a role="button" class="">
+        AREAL</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-NT/" class="">
+      (NT)AREAL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL/" class="">
+      (原理|实践)AREAL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/" class="">
+      AREAL partial-rollout</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li class="book-section-flat" >
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-954bf7bd5baff0c935267957cd2a93ef" class="toggle"  />
+    <label for="section-954bf7bd5baff0c935267957cd2a93ef" class="flex">
+      <a role="button" class="">
+        强化学习</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2ccc701a788c9b184c6d4ad896e7c661" class="toggle"  />
+    <label for="section-2ccc701a788c9b184c6d4ad896e7c661" class="flex">
+      <a role="button" class="">
+        Core</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2dac25769fe92c344724a1e134cd4833" class="toggle"  />
+    <label for="section-2dac25769fe92c344724a1e134cd4833" class="flex">
+      <a role="button" class="">
+        PPO family</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO/" class="">
+      (原理)PPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO1/" class="">
+      (原理)PPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/RewardModel/" class="">
+      (原理|实现)PPO-RewardModel</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9ad46934205661b2a81381ffc6bfc6e6" class="toggle"  />
+    <label for="section-9ad46934205661b2a81381ffc6bfc6e6" class="flex">
+      <a role="button" class="">
+        GRPO Family</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPODeepseek/" class="">
+      (实战)GRPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPO/" class="">
+      (原理)GRPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/DAPO/" class="">
+      (原理)DAPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/compare/" class="">
+      (原理) 综述</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/DPO/" class="">
+      (原理|实现)DPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/unified/" class="">
+      unified paradigm</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/RLVR/" class="">
+      RLVR</a>
   
 
           
@@ -1448,9 +1506,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-74da2f7bc7a3fb6c948028291efa6462" class="toggle" checked />
-    <label for="section-74da2f7bc7a3fb6c948028291efa6462" class="flex justify-between">
-      <a role="button" class="">LLM</a>
+    <input type="checkbox" id="section-e5336dd8a1f9de3761e4891e157fa2f9" class="toggle" checked />
+    <label for="section-e5336dd8a1f9de3761e4891e157fa2f9" class="flex">
+      <a role="button" class="">
+        LLM</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1464,9 +1524,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-50717b22c392318484ed92082d544dd2" class="toggle"  />
-    <label for="section-50717b22c392318484ed92082d544dd2" class="flex justify-between">
-      <a role="button" class="">Survey</a>
+    <input type="checkbox" id="section-e9a7e968d94bf80d5f653220156551ac" class="toggle"  />
+    <label for="section-e9a7e968d94bf80d5f653220156551ac" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1480,7 +1542,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LargeModelSurvey/" class="">(综述)大模型</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LargeModelSurvey/" class="">
+      (综述)大模型</a>
   
 
           
@@ -1498,7 +1561,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LargeModel/" class="">大模型</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LargeModel/" class="">
+      大模型</a>
   
 
           
@@ -1516,7 +1580,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Deep-Dive/" class="">LLM Deep Dive</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Deep-Dive/" class="">
+      LLM Deep Dive</a>
   
 
           
@@ -1534,7 +1599,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Compare/" class="">LLM架构演进</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Compare/" class="">
+      LLM架构演进</a>
   
 
           
@@ -1552,7 +1618,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LeaderBoard/" class="">大模型 排行榜</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LeaderBoard/" class="">
+      大模型 排行榜</a>
   
 
           
@@ -1575,9 +1642,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-fb69e8f04a6f9bb8fb43ebdb9607c2d9" class="toggle"  />
-    <label for="section-fb69e8f04a6f9bb8fb43ebdb9607c2d9" class="flex justify-between">
-      <a role="button" class="">Dense</a>
+    <input type="checkbox" id="section-57a1c2a6210c773ac812d63f943d4cdf" class="toggle"  />
+    <label for="section-57a1c2a6210c773ac812d63f943d4cdf" class="flex">
+      <a role="button" class="">
+        Dense</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1591,7 +1660,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Family/" class="">GPT 系列</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Family/" class="">
+      GPT 系列</a>
   
 
           
@@ -1609,7 +1679,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Llama/" class="">LLaMA</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Llama/" class="">
+      LLaMA</a>
   
 
           
@@ -1627,7 +1698,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/LlamaFamily/" class="">LLaMA 家族</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/LlamaFamily/" class="">
+      LLaMA 家族</a>
   
 
           
@@ -1645,7 +1717,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Llama3-1/" class="">Llama3.1</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Llama3-1/" class="">
+      Llama3.1</a>
   
 
           
@@ -1663,7 +1736,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/BERT/" class="">(原理)BERT</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/BERT/" class="">
+      (原理)BERT</a>
   
 
           
@@ -1686,9 +1760,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-00115c923a3b56db78447633045b86e5" class="toggle" checked />
-    <label for="section-00115c923a3b56db78447633045b86e5" class="flex justify-between">
-      <a role="button" class="">Reasoning</a>
+    <input type="checkbox" id="section-67452e561e889cd407a677c8ed5a1ebc" class="toggle" checked />
+    <label for="section-67452e561e889cd407a677c8ed5a1ebc" class="flex">
+      <a role="button" class="">
+        Reasoning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1702,9 +1778,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-eb6efb7e57d9b3bd5d67d76eb45cf382" class="toggle"  />
-    <label for="section-eb6efb7e57d9b3bd5d67d76eb45cf382" class="flex justify-between">
-      <a role="button" class="">Survey</a>
+    <input type="checkbox" id="section-9c08cb15bd6d12be1c36f208ab305cf1" class="toggle"  />
+    <label for="section-9c08cb15bd6d12be1c36f208ab305cf1" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1718,7 +1796,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningTTS/" class="">(Survey) Test-Time Scaling</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningTTS/" class="">
+      (Survey) Test-Time Scaling</a>
   
 
           
@@ -1736,7 +1815,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningPostTraining/" class="">(Survey)Reasoning LLM Post-Training</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningPostTraining/" class="">
+      (Survey)Reasoning LLM Post-Training</a>
   
 
           
@@ -1759,9 +1839,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1a4f5c4ee7bee807e0e4278f7f7d8719" class="toggle"  />
-    <label for="section-1a4f5c4ee7bee807e0e4278f7f7d8719" class="flex justify-between">
-      <a role="button" class="">Qwen</a>
+    <input type="checkbox" id="section-b67a80ff6085ad2a0b9b0289674d6557" class="toggle"  />
+    <label for="section-b67a80ff6085ad2a0b9b0289674d6557" class="flex">
+      <a role="button" class="">
+        Qwen</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1775,7 +1857,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3/" class="">Qwen3</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3/" class="">
+      Qwen3</a>
   
 
           
@@ -1793,7 +1876,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3-report/" class="">Qwen3 Report</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3-report/" class="">
+      Qwen3 Report</a>
   
 
           
@@ -1811,7 +1895,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/qwen-next/" class="">(原理)Qwen3-Next</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/qwen-next/" class="">
+      (原理)Qwen3-Next</a>
   
 
           
@@ -1834,9 +1919,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-4a652c2712b37ada613861578ed20563" class="toggle"  />
-    <label for="section-4a652c2712b37ada613861578ed20563" class="flex justify-between">
-      <a role="button" class="">Deepseek</a>
+    <input type="checkbox" id="section-872fa1a656f7c492ecbf5ca6fd57e680" class="toggle"  />
+    <label for="section-872fa1a656f7c492ecbf5ca6fd57e680" class="flex">
+      <a role="button" class="">
+        Deepseek</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1850,9 +1937,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-48f04557895a93e37ea069284a46fb42" class="toggle"  />
-    <label for="section-48f04557895a93e37ea069284a46fb42" class="flex justify-between">
-      <a role="button" class="">Post-training</a>
+    <input type="checkbox" id="section-a927a823d034505e2095a6f447ceb75d" class="toggle"  />
+    <label for="section-a927a823d034505e2095a6f447ceb75d" class="flex">
+      <a role="button" class="">
+        Post-training</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1866,7 +1955,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekDistill/" class="">(实战)Deepseek 蒸馏</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekDistill/" class="">
+      (实战)Deepseek 蒸馏</a>
   
 
           
@@ -1884,7 +1974,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekSFT/" class="">(实战)Deepseek R1 SFT</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekSFT/" class="">
+      (实战)Deepseek R1 SFT</a>
   
 
           
@@ -1907,9 +1998,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-3e1c0837357e9aacf6d05cbed5dc4d1f" class="toggle"  />
-    <label for="section-3e1c0837357e9aacf6d05cbed5dc4d1f" class="flex justify-between">
-      <a role="button" class="">R1</a>
+    <input type="checkbox" id="section-f3cb9a16da7dbf1a596b857462882592" class="toggle"  />
+    <label for="section-f3cb9a16da7dbf1a596b857462882592" class="flex">
+      <a role="button" class="">
+        R1</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1923,7 +2016,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain2/" class="">解读 DeepSeek[邱锡鹏]</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain2/" class="">
+      解读 DeepSeek[邱锡鹏]</a>
   
 
           
@@ -1941,7 +2035,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain1/" class="">解读 DeepSeek[刘知远]</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain1/" class="">
+      解读 DeepSeek[刘知远]</a>
   
 
           
@@ -1959,7 +2054,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/ReasoningLLM/" class="">(原理)Reasoning LLM</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/ReasoningLLM/" class="">
+      (原理)Reasoning LLM</a>
   
 
           
@@ -1977,7 +2073,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekR1/" class="">(原理) DeepSeek R1</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekR1/" class="">
+      (原理) DeepSeek R1</a>
   
 
           
@@ -2000,9 +2097,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1e90ca9a2107f4bd9f4516a445b1bdcf" class="toggle"  />
-    <label for="section-1e90ca9a2107f4bd9f4516a445b1bdcf" class="flex justify-between">
-      <a role="button" class="">V3</a>
+    <input type="checkbox" id="section-1f83d847a938478d65de7370768504fc" class="toggle"  />
+    <label for="section-1f83d847a938478d65de7370768504fc" class="flex">
+      <a role="button" class="">
+        V3</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2016,7 +2115,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/V3/DeepSeek/" class="">DeepSeek V3</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/V3/DeepSeek/" class="">
+      DeepSeek V3</a>
   
 
           
@@ -2044,9 +2144,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d9743338127b6aab5ee87bc9bc97be5e" class="toggle" checked />
-    <label for="section-d9743338127b6aab5ee87bc9bc97be5e" class="flex justify-between">
-      <a role="button" class="">kimi</a>
+    <input type="checkbox" id="section-b8019ef5ad9abe8afc30e5bdaf392bf9" class="toggle" checked />
+    <label for="section-b8019ef5ad9abe8afc30e5bdaf392bf9" class="flex">
+      <a role="button" class="">
+        kimi</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2060,7 +2162,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2/" class="">(翻译)kimi k2</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2/" class="">
+      (翻译)kimi k2</a>
   
 
           
@@ -2078,7 +2181,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2-thinking/" class="">Kimi K2 Thinking</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2-thinking/" class="">
+      Kimi K2 Thinking</a>
   
 
           
@@ -2096,7 +2200,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/" class="active">Kimi1.5</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/" class="active">
+      Kimi1.5</a>
   
 
           
@@ -2114,7 +2219,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/K2A1/" class="">(A1)K2 论文</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/K2A1/" class="">
+      (A1)K2 论文</a>
   
 
           
@@ -2137,9 +2243,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-6d0afc3f46dbf37aaf932c7a930559a9" class="toggle"  />
-    <label for="section-6d0afc3f46dbf37aaf932c7a930559a9" class="flex justify-between">
-      <a role="button" class="">Overthinking</a>
+    <input type="checkbox" id="section-4aaf38d029dce54e864e03110323ca43" class="toggle"  />
+    <label for="section-4aaf38d029dce54e864e03110323ca43" class="flex">
+      <a role="button" class="">
+        Overthinking</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2153,7 +2261,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Overthinking/survey/" class="">(Survey)Overthinking</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Overthinking/survey/" class="">
+      (Survey)Overthinking</a>
   
 
           
@@ -2176,9 +2285,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-5366419f34f701d933f9513a09b5b014" class="toggle"  />
-    <label for="section-5366419f34f701d933f9513a09b5b014" class="flex justify-between">
-      <a role="button" class="">快慢思考</a>
+    <input type="checkbox" id="section-161fde06d727574c230c9e94a41c8c25" class="toggle"  />
+    <label for="section-161fde06d727574c230c9e94a41c8c25" class="flex">
+      <a role="button" class="">
+        快慢思考</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2202,9 +2313,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-69a7d42415bc536b90d48518db8c889c" class="toggle"  />
-    <label for="section-69a7d42415bc536b90d48518db8c889c" class="flex justify-between">
-      <a role="button" class="">MOE</a>
+    <input type="checkbox" id="section-ad2d2dad2d885ec3ccd6498a34e51181" class="toggle"  />
+    <label for="section-ad2d2dad2d885ec3ccd6498a34e51181" class="flex">
+      <a role="button" class="">
+        MOE</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2218,7 +2331,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/ModelMOE/" class="">(原理)Visual  MOE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/ModelMOE/" class="">
+      (原理)Visual  MOE</a>
   
 
           
@@ -2236,7 +2350,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/ModelMOECode/" class="">(代码)MOE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/ModelMOECode/" class="">
+      (代码)MOE</a>
   
 
           
@@ -2254,7 +2369,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/MoE/" class="">(原理)MoE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/MoE/" class="">
+      (原理)MoE</a>
   
 
           
@@ -2277,9 +2393,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d3ad2ad02a69d9fe3f2c5be5fef9a925" class="toggle"  />
-    <label for="section-d3ad2ad02a69d9fe3f2c5be5fef9a925" class="flex justify-between">
-      <a role="button" class="">Core</a>
+    <input type="checkbox" id="section-ca0a571633f18ecd2b2875cee488e9f0" class="toggle"  />
+    <label for="section-ca0a571633f18ecd2b2875cee488e9f0" class="flex">
+      <a role="button" class="">
+        Core</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2293,7 +2411,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/ScalingLaw/" class="">Scaling Law</a>
+    <a href="/www6vAlgo/docs/LLM/core/ScalingLaw/" class="">
+      Scaling Law</a>
   
 
           
@@ -2311,7 +2430,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/Emergent/" class="">(原理)涌现现象</a>
+    <a href="/www6vAlgo/docs/LLM/core/Emergent/" class="">
+      (原理)涌现现象</a>
   
 
           
@@ -2329,7 +2449,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/Eval/" class="">测评 *</a>
+    <a href="/www6vAlgo/docs/LLM/core/Eval/" class="">
+      测评 *</a>
   
 
           
@@ -2347,9 +2468,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-49880184e06fd9cedeebad822a47bb36" class="toggle"  />
-    <label for="section-49880184e06fd9cedeebad822a47bb36" class="flex justify-between">
-      <a role="button" class="">Token Sampling</a>
+    <input type="checkbox" id="section-bc03b551c754e2fbaac18f9089afe771" class="toggle"  />
+    <label for="section-bc03b551c754e2fbaac18f9089afe771" class="flex">
+      <a role="button" class="">
+        Token Sampling</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2363,7 +2486,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/token-sampling/token-sampling/" class="">(翻译)token sampling</a>
+    <a href="/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/" class="">
+      (翻译)token sampling</a>
   
 
           
@@ -2381,7 +2505,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/token-sampling/temperature/" class="">Token Sampling Methods</a>
+    <a href="/www6vAlgo/docs/LLM/core/token-sampling/temperature/" class="">
+      Token Sampling Methods</a>
   
 
           
@@ -2409,9 +2534,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-dcc7208d3f790b5592723fa605667723" class="toggle"  />
-    <label for="section-dcc7208d3f790b5592723fa605667723" class="flex justify-between">
-      <a role="button" class="">Challenge</a>
+    <input type="checkbox" id="section-889d7e9515d63eeaccca59f54b0c4191" class="toggle"  />
+    <label for="section-889d7e9515d63eeaccca59f54b0c4191" class="flex">
+      <a role="button" class="">
+        Challenge</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2425,7 +2552,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/challenge/Hallucination/" class="">(原理)幻觉问题</a>
+    <a href="/www6vAlgo/docs/LLM/challenge/Hallucination/" class="">
+      (原理)幻觉问题</a>
   
 
           
@@ -2443,7 +2571,650 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/challenge/ImpossibleTriangle/" class="">(原理)不可能三角</a>
+    <a href="/www6vAlgo/docs/LLM/challenge/ImpossibleTriangle/" class="">
+      (原理)不可能三角</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-cdddec56478682cb1273cc2462f1f4a8" class="toggle"  />
+    <label for="section-cdddec56478682cb1273cc2462f1f4a8" class="flex">
+      <a role="button" class="">
+        FineTuning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0a071d50fa66662d1220d81d6cff789d" class="toggle"  />
+    <label for="section-0a071d50fa66662d1220d81d6cff789d" class="flex">
+      <a role="button" class="">
+        Instruct Tuning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Instruct-Tuning/InstructTuning/" class="">
+      (原理)Instruct Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Instruct-Tuning/InstructTuningSurvey/" class="">
+      (Survey)Instruct Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-41d692f3b17a0865bfbd31e88e913d73" class="toggle"  />
+    <label for="section-41d692f3b17a0865bfbd31e88e913d73" class="flex">
+      <a role="button" class="">
+        实践 *</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningBestPractice/" class="">
+      (最佳实践)SFT  &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningWhen/" class="">
+      (原理)Fine-Tuning 时机</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningBert/" class="">
+      Fine Tuning-Bert</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-64ddf81ec31a79139fd81662d4beffce" class="toggle"  />
+    <label for="section-64ddf81ec31a79139fd81662d4beffce" class="flex">
+      <a role="button" class="">
+        PEFT *</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/FineTuning/" class="">
+      (原理)PEFT &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/FineTuningPEFT/" class="">
+      (实战)PEFT 概述</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Soft Prompt</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PromptTuning/" class="">
+      (原理)Prompt Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuning/" class="">
+      P-Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/" class="">
+      (实战)PEFT P-Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PromptTuningPractice/" class="">
+      (实战)PromptTuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Lora</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Lora/PEFTQLora/" class="">
+      (原理|实战) QLoRA *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Lora/PEFTLora/" class="">
+      (实战) Lora &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3fcc5b233e3d0af507d2a10ba44e3255" class="toggle"  />
+    <label for="section-3fcc5b233e3d0af507d2a10ba44e3255" class="flex">
+      <a role="button" class="">
+        Data</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Data Quality</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Quality</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Quality/DataSFTQuality/" class="">
+      (原理)LIMA, LESS</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Diversity</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Diversity/SelfInstruct/" class="">
+      (原理)SELF-INSTRUCT&#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Diversity/DataSelfQA/" class="">
+      (原理|实战)Self-QA *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Complexity</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Complexity/DataWizard/" class="">
+      (原理)Wizard</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Task composition</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Task-composition/DatasetSFT/" class="">
+      (原理)SFT 数据组合 *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DataSFTScaling/" class="">
+      (原理)SFT Scaling</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DataSelection/" class="">
+      (原理)Data Selection</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DatasetSFTList/" class="">
+      (List)SFT数据集</a>
   
 
           
@@ -2466,6 +3237,10 @@ https://github.com/alex-shpak/hugo-book
     
   </ul>
 
+        </li>
+      
+    
+  </ul>
 
 
 
@@ -2487,30 +3262,31 @@ https://github.com/alex-shpak/hugo-book
   <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
 
 
+
+  </div>
+</aside>
  
-      </div>
-    </aside>
 
     <div class="book-page">
-      <header class="book-header">
+      <header class="book-header hidden">
         
   <div class="flex align-center justify-between">
   <label for="menu-control">
-    <img src="/www6vAlgo/svg/menu.svg" class="book-icon" alt="Menu" />
+    <img src="/www6vAlgo/icons/menu.svg" class="book-icon" alt="Menu" />
   </label>
 
   <h3>Kimi1.5</h3>
 
   <label for="toc-control">
     
-    <img src="/www6vAlgo/svg/toc.svg" class="book-icon" alt="Table of Contents" />
+    <img src="/www6vAlgo/icons/toc.svg" class="book-icon" alt="Table of Contents" />
     
   </label>
 </div>
 
 
   
-  <aside class="hidden clearfix">
+  <aside class="hidden">
     
   
 <nav id="TableOfContents">
@@ -2566,51 +3342,33 @@ https://github.com/alex-shpak/hugo-book
 
       
       
-  <article class="markdown book-article"><h2 id="-0-背景">
-  📌 0. 背景
-  <a class="anchor" href="#-0-%e8%83%8c%e6%99%af">#</a>
-</h2>
+  <article class="markdown book-article"><h2 id="-0-背景">📌 0. 背景<a class="anchor" href="#-0-%e8%83%8c%e6%99%af">#</a></h2>
 <ul>
 <li>Kimi-K1.5 与 DeepSeek-R1 几乎同步发布（2025-01-20），二者推理能力均达到 <strong>OpenAI o1 水平</strong>。</li>
 <li>Kimi-K1.5 是<strong>多模态</strong>模型；DeepSeek-R1 仅文本。</li>
 <li>相比 DeepSeek-R1，Kimi-K1.5 技术报告披露了更多<strong>可落地的算法细节</strong>，尤其在 RL 数据构建、评估、采样方面极具参考价值。</li>
 </ul>
 <hr>
-<h2 id="-1-整体架构">
-  🧱 1. 整体架构
-  <a class="anchor" href="#-1-%e6%95%b4%e4%bd%93%e6%9e%b6%e6%9e%84">#</a>
-</h2>
+<h2 id="-1-整体架构">🧱 1. 整体架构<a class="anchor" href="#-1-%e6%95%b4%e4%bd%93%e6%9e%b6%e6%9e%84">#</a></h2>
 <p>采用标准三阶段流程：<br>
 <code>Pre-training → SFT → Reinforcement Learning（RL）</code></p>
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250222174441801.webp" alt="kimi-k1.5-paper-reading-20250222174441801" /><br>
 （图源：木尧｜知乎）</p>
 <hr>
-<h2 id="-2-预训练pre-training">
-  🔤 2. 预训练（Pre-training）
-  <a class="anchor" href="#-2-%e9%a2%84%e8%ae%ad%e7%bb%83pre-training">#</a>
-</h2>
+<h2 id="-2-预训练pre-training">🔤 2. 预训练（Pre-training）<a class="anchor" href="#-2-%e9%a2%84%e8%ae%ad%e7%bb%83pre-training">#</a></h2>
 <p>分三阶段：</p>
-<h3 id="阶段一视觉-语言预训练">
-  阶段一：视觉-语言预训练
-  <a class="anchor" href="#%e9%98%b6%e6%ae%b5%e4%b8%80%e8%a7%86%e8%a7%89-%e8%af%ad%e8%a8%80%e9%a2%84%e8%ae%ad%e7%bb%83">#</a>
-</h3>
+<h3 id="阶段一视觉-语言预训练">阶段一：视觉-语言预训练<a class="anchor" href="#%e9%98%b6%e6%ae%b5%e4%b8%80%e8%a7%86%e8%a7%89-%e8%af%ad%e8%a8%80%e9%a2%84%e8%ae%ad%e7%bb%83">#</a></h3>
 <ul>
 <li>先训纯语言模型（LLM），再逐步加入多模态数据；</li>
 <li>Vision tower 独立训练，<strong>初期不更新 LLM 参数</strong>；</li>
 <li>后期图文交织数据从 0% → 30%，<strong>逐步放开 LLM 更新</strong>。</li>
 </ul>
-<h3 id="阶段二冷却cooling阶段">
-  阶段二：冷却（Cooling）阶段
-  <a class="anchor" href="#%e9%98%b6%e6%ae%b5%e4%ba%8c%e5%86%b7%e5%8d%b4cooling%e9%98%b6%e6%ae%b5">#</a>
-</h3>
+<h3 id="阶段二冷却cooling阶段">阶段二：冷却（Cooling）阶段<a class="anchor" href="#%e9%98%b6%e6%ae%b5%e4%ba%8c%e5%86%b7%e5%8d%b4cooling%e9%98%b6%e6%ae%b5">#</a></h3>
 <ul>
 <li>用精选 + 合成数据（QA 对）巩固推理/知识能力；</li>
 <li>合成方式：用专有模型生成 → <strong>拒绝采样</strong>保质量。</li>
 </ul>
-<h3 id="阶段三长上下文激活">
-  阶段三：长上下文激活
-  <a class="anchor" href="#%e9%98%b6%e6%ae%b5%e4%b8%89%e9%95%bf%e4%b8%8a%e4%b8%8b%e6%96%87%e6%bf%80%e6%b4%bb">#</a>
-</h3>
+<h3 id="阶段三长上下文激活">阶段三：长上下文激活<a class="anchor" href="#%e9%98%b6%e6%ae%b5%e4%b8%89%e9%95%bf%e4%b8%8a%e4%b8%8b%e6%96%87%e6%bf%80%e6%b4%bb">#</a></h3>
 <ul>
 <li>目标：支持 <strong>131,072 token</strong> 上下文；</li>
 <li>关键技术：
@@ -2624,14 +3382,8 @@ https://github.com/alex-shpak/hugo-book
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250222201009410.webp" alt="kimi-k1.5-paper-reading-20250222201009410" /></p>
 <p>→ 得到基础模型 <code>kimi-k1.5-base</code>。</p>
 <hr>
-<h2 id="-3-sft-训练">
-  ✍️ 3. SFT 训练
-  <a class="anchor" href="#-3-sft-%e8%ae%ad%e7%bb%83">#</a>
-</h2>
-<h3 id="31-常规-sft">
-  3.1 常规 SFT
-  <a class="anchor" href="#31-%e5%b8%b8%e8%a7%84-sft">#</a>
-</h3>
+<h2 id="-3-sft-训练">✍️ 3. SFT 训练<a class="anchor" href="#-3-sft-%e8%ae%ad%e7%bb%83">#</a></h2>
+<h3 id="31-常规-sft">3.1 常规 SFT<a class="anchor" href="#31-%e5%b8%b8%e8%a7%84-sft">#</a></h3>
 <ul>
 <li><strong>数据构建</strong>：
 <ul>
@@ -2683,10 +3435,7 @@ https://github.com/alex-shpak/hugo-book
 </ul>
 </li>
 </ul>
-<h3 id="-32-long-cot-sft重点">
-  🔍 3.2 Long-CoT SFT（重点①）
-  <a class="anchor" href="#-32-long-cot-sft%e9%87%8d%e7%82%b9">#</a>
-</h3>
+<h3 id="-32-long-cot-sft重点">🔍 3.2 Long-CoT SFT（重点①）<a class="anchor" href="#-32-long-cot-sft%e9%87%8d%e7%82%b9">#</a></h3>
 <ul>
 <li>目标：让模型学会<strong>人类式深度思考</strong>：
 <ul>
@@ -2697,14 +3446,8 @@ https://github.com/alex-shpak/hugo-book
 <li>本质仍是 SFT，<strong>差异仅在 answer 长度与结构</strong>。</li>
 </ul>
 <hr>
-<h2 id="-4-强化学习rl核心亮点">
-  🎯 4. 强化学习（RL）——核心亮点
-  <a class="anchor" href="#-4-%e5%bc%ba%e5%8c%96%e5%ad%a6%e4%b9%a0rl%e6%a0%b8%e5%bf%83%e4%ba%ae%e7%82%b9">#</a>
-</h2>
-<h3 id="41-rl-数据集构建原则三大关键">
-  4.1 RL 数据集构建原则（三大关键）
-  <a class="anchor" href="#41-rl-%e6%95%b0%e6%8d%ae%e9%9b%86%e6%9e%84%e5%bb%ba%e5%8e%9f%e5%88%99%e4%b8%89%e5%a4%a7%e5%85%b3%e9%94%ae">#</a>
-</h3>
+<h2 id="-4-强化学习rl核心亮点">🎯 4. 强化学习（RL）——核心亮点<a class="anchor" href="#-4-%e5%bc%ba%e5%8c%96%e5%ad%a6%e4%b9%a0rl%e6%a0%b8%e5%bf%83%e4%ba%ae%e7%82%b9">#</a></h2>
+<h3 id="41-rl-数据集构建原则三大关键">4.1 RL 数据集构建原则（三大关键）<a class="anchor" href="#41-rl-%e6%95%b0%e6%8d%ae%e9%9b%86%e6%9e%84%e5%bb%ba%e5%8e%9f%e5%88%99%e4%b8%89%e5%a4%a7%e5%85%b3%e9%94%ae">#</a></h3>
 <table>
   <thead>
       <tr>
@@ -2727,39 +3470,27 @@ https://github.com/alex-shpak/hugo-book
       </tr>
   </tbody>
 </table>
-<blockquote>
-<p>✅ 核心原则：“<strong>答案必须可精确评估</strong>”——RL 的“宪法”。</p></blockquote>
-<h3 id="42-问题定义">
-  4.2 问题定义
-  <a class="anchor" href="#42-%e9%97%ae%e9%a2%98%e5%ae%9a%e4%b9%89">#</a>
-</h3>
+<blockquote class='book-hint '>
+<p>✅ 核心原则：“<strong>答案必须可精确评估</strong>”——RL 的“宪法”。</p>
+</blockquote><h3 id="42-问题定义">4.2 问题定义<a class="anchor" href="#42-%e9%97%ae%e9%a2%98%e5%ae%9a%e4%b9%89">#</a></h3>
 <p>将推理建模为搜索空间优化问题：</p>
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301143553668.webp" alt="kimi-k1.5-paper-reading-20250301143553668" /></p>
 <ul>
 <li>固定答案题：规则判断 → reward ∈ {0, 1}</li>
 <li>开放问答：用奖励模型打分</li>
 </ul>
-<h3 id="43-策略优化">
-  4.3 策略优化
-  <a class="anchor" href="#43-%e7%ad%96%e7%95%a5%e4%bc%98%e5%8c%96">#</a>
-</h3>
+<h3 id="43-策略优化">4.3 策略优化<a class="anchor" href="#43-%e7%ad%96%e7%95%a5%e4%bc%98%e5%8c%96">#</a></h3>
 <ul>
 <li><u><strong>无 Value Model</strong></u>：与 DeepSeek-R1 的 GRPO 一致 → <u><strong>保留错误路径梯度</strong></u>，对提升推理能力有帮助；</li>
 <li><u><strong>长度惩罚</strong>：防过度思考，奖励随推理长度衰减：</u></li>
 </ul>
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301161202020.webp" alt="kimi-k1.5-paper-reading-20250301161202020" /></p>
-<h3 id="44-采样策略">
-  4.4 采样策略
-  <a class="anchor" href="#44-%e9%87%87%e6%a0%b7%e7%ad%96%e7%95%a5">#</a>
-</h3>
+<h3 id="44-采样策略">4.4 采样策略<a class="anchor" href="#44-%e9%87%87%e6%a0%b7%e7%ad%96%e7%95%a5">#</a></h3>
 <ul>
 <li><strong>课程采样</strong>：按难度递进；</li>
 <li><strong>优先采样</strong>：按 <code>1 − 成功率</code> 比例采样 → <strong>专攻短板问题</strong>。</li>
 </ul>
-<h3 id="-45-long2short重点">
-  🔥 4.5 Long2Short（重点②）
-  <a class="anchor" href="#-45-long2short%e9%87%8d%e7%82%b9">#</a>
-</h3>
+<h3 id="-45-long2short重点">🔥 4.5 Long2Short（重点②）<a class="anchor" href="#-45-long2short%e9%87%8d%e7%82%b9">#</a></h3>
 <p>实现 <strong>长链推理 → 短链推理</strong> 的高效迁移：</p>
 <table>
   <thead>
@@ -2787,22 +3518,13 @@ https://github.com/alex-shpak/hugo-book
       </tr>
   </tbody>
 </table>
-<h3 id="46-其他亮点细节">
-  4.6 其他亮点细节
-  <a class="anchor" href="#46-%e5%85%b6%e4%bb%96%e4%ba%ae%e7%82%b9%e7%bb%86%e8%8a%82">#</a>
-</h3>
-<h4 id="461-代码-rl自动生成测试用例">
-  4.6.1 代码 RL：自动生成测试用例
-  <a class="anchor" href="#461-%e4%bb%a3%e7%a0%81-rl%e8%87%aa%e5%8a%a8%e7%94%9f%e6%88%90%e6%b5%8b%e8%af%95%e7%94%a8%e4%be%8b">#</a>
-</h4>
+<h3 id="46-其他亮点细节">4.6 其他亮点细节<a class="anchor" href="#46-%e5%85%b6%e4%bb%96%e4%ba%ae%e7%82%b9%e7%bb%86%e8%8a%82">#</a></h3>
+<h4 id="461-代码-rl自动生成测试用例">4.6.1 代码 RL：自动生成测试用例<a class="anchor" href="#461-%e4%bb%a3%e7%a0%81-rl%e8%87%aa%e5%8a%a8%e7%94%9f%e6%88%90%e6%b5%8b%e8%af%95%e7%94%a8%e4%be%8b">#</a></h4>
 <ul>
 <li>用 <strong>CYaRon + Kimi-k1.5</strong> 生成 → 用 10 个正确提交验证 → 通过率 ≥70% 为有效；</li>
 <li>1000 题中 → 614 无特殊评测 → 323 题最终入训。</li>
 </ul>
-<h4 id="462-数学-rl双奖励模型">
-  4.6.2 数学 RL：双奖励模型
-  <a class="anchor" href="#462-%e6%95%b0%e5%ad%a6-rl%e5%8f%8c%e5%a5%96%e5%8a%b1%e6%a8%a1%e5%9e%8b">#</a>
-</h4>
+<h4 id="462-数学-rl双奖励模型">4.6.2 数学 RL：双奖励模型<a class="anchor" href="#462-%e6%95%b0%e5%ad%a6-rl%e5%8f%8c%e5%a5%96%e5%8a%b1%e6%a8%a1%e5%9e%8b">#</a></h4>
 <table>
   <thead>
       <tr>
@@ -2821,10 +3543,7 @@ https://github.com/alex-shpak/hugo-book
       </tr>
   </tbody>
 </table>
-<h4 id="463-视觉-rl-数据三类">
-  4.6.3 视觉 RL 数据三类
-  <a class="anchor" href="#463-%e8%a7%86%e8%a7%89-rl-%e6%95%b0%e6%8d%ae%e4%b8%89%e7%b1%bb">#</a>
-</h4>
+<h4 id="463-视觉-rl-数据三类">4.6.3 视觉 RL 数据三类<a class="anchor" href="#463-%e8%a7%86%e8%a7%89-rl-%e6%95%b0%e6%8d%ae%e4%b8%89%e7%b1%bb">#</a></h4>
 <table>
   <thead>
       <tr>
@@ -2847,10 +3566,7 @@ https://github.com/alex-shpak/hugo-book
       </tr>
   </tbody>
 </table>
-<h4 id="464-rl-框架优化">
-  4.6.4 RL 框架优化
-  <a class="anchor" href="#464-rl-%e6%a1%86%e6%9e%b6%e4%bc%98%e5%8c%96">#</a>
-</h4>
+<h4 id="464-rl-框架优化">4.6.4 RL 框架优化<a class="anchor" href="#464-rl-%e6%a1%86%e6%9e%b6%e4%bc%98%e5%8c%96">#</a></h4>
 <ul>
 <li><strong>训练/推理分离框架</strong>；</li>
 <li><strong>Rollout 采样优化</strong> → 提升数据利用率：</li>
@@ -2858,14 +3574,8 @@ https://github.com/alex-shpak/hugo-book
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301164738438.webp" alt="kimi-k1.5-paper-reading-20250301164738438" /><br>
 <img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301164824425.webp" alt="kimi-k1.5-paper-reading-20250301164824425" /></p>
 <hr>
-<h2 id="-5-实验结论">
-  📊 5. 实验结论
-  <a class="anchor" href="#-5-%e5%ae%9e%e9%aa%8c%e7%bb%93%e8%ae%ba">#</a>
-</h2>
-<h3 id="51-主要结果">
-  5.1 主要结果
-  <a class="anchor" href="#51-%e4%b8%bb%e8%a6%81%e7%bb%93%e6%9e%9c">#</a>
-</h3>
+<h2 id="-5-实验结论">📊 5. 实验结论<a class="anchor" href="#-5-%e5%ae%9e%e9%aa%8c%e7%bb%93%e8%ae%ba">#</a></h2>
+<h3 id="51-主要结果">5.1 主要结果<a class="anchor" href="#51-%e4%b8%bb%e8%a6%81%e7%bb%93%e6%9e%9c">#</a></h3>
 <ul>
 <li>多项 benchmark 达 <strong>o1 水平</strong>，<strong>首个追平 o1 的多模态模型</strong>：</li>
 </ul>
@@ -2874,51 +3584,36 @@ https://github.com/alex-shpak/hugo-book
 <li>Long2Short 后，Short 模型性能<strong>几乎无损</strong>：</li>
 </ul>
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301165154316.webp" alt="kimi-k1.5-paper-reading-20250301165154316" /></p>
-<h3 id="52-自我进化cot-长度--能力正相关">
-  5.2 自我进化：CoT 长度 ↔ 能力正相关
-  <a class="anchor" href="#52-%e8%87%aa%e6%88%91%e8%bf%9b%e5%8c%96cot-%e9%95%bf%e5%ba%a6--%e8%83%bd%e5%8a%9b%e6%ad%a3%e7%9b%b8%e5%85%b3">#</a>
-</h3>
+<h3 id="52-自我进化cot-长度--能力正相关">5.2 自我进化：CoT 长度 ↔ 能力正相关<a class="anchor" href="#52-%e8%87%aa%e6%88%91%e8%bf%9b%e5%8c%96cot-%e9%95%bf%e5%ba%a6--%e8%83%bd%e5%8a%9b%e6%ad%a3%e7%9b%b8%e5%85%b3">#</a></h3>
 <ul>
 <li>模型自发生成更长 CoT；</li>
 <li>CoT 越长，性能越好；<strong>模型越大，提升斜率越陡</strong>：</li>
 </ul>
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301165315712.webp" alt="kimi-k1.5-paper-reading-20250301165315712" /><br>
 <img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301165522083.webp" alt="kimi-k1.5-paper-reading-20250301165522083" /></p>
-<h3 id="53-课程学习显著有效">
-  5.3 课程学习显著有效
-  <a class="anchor" href="#53-%e8%af%be%e7%a8%8b%e5%ad%a6%e4%b9%a0%e6%98%be%e8%91%97%e6%9c%89%e6%95%88">#</a>
-</h3>
+<h3 id="53-课程学习显著有效">5.3 课程学习显著有效<a class="anchor" href="#53-%e8%af%be%e7%a8%8b%e5%ad%a6%e4%b9%a0%e6%98%be%e8%91%97%e6%9c%89%e6%95%88">#</a></h3>
 <ul>
 <li>固定难度训练（蓝线）快速饱和；</li>
 <li>课程学习（橙线）持续提升：</li>
 </ul>
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301165633911.webp" alt="kimi-k1.5-paper-reading-20250301165633911" /></p>
-<h3 id="54-负样本梯度有用">
-  5.4 负样本梯度有用
-  <a class="anchor" href="#54-%e8%b4%9f%e6%a0%b7%e6%9c%ac%e6%a2%af%e5%ba%a6%e6%9c%89%e7%94%a8">#</a>
-</h3>
+<h3 id="54-负样本梯度有用">5.4 负样本梯度有用<a class="anchor" href="#54-%e8%b4%9f%e6%a0%b7%e6%9c%ac%e6%a2%af%e5%ba%a6%e6%9c%89%e7%94%a8">#</a></h3>
 <ul>
 <li>对比 ReFT（仅用正样本）→ <strong>含负样本策略表现更优</strong>：</li>
 </ul>
 <p><img src="https://cfcdn.bruceyuan.com/blog/2025/kimi-k1.5-paper-reading-20250301170806060.webp" alt="kimi-k1.5-paper-reading-20250301170806060" /></p>
 <hr>
-<h2 id="-总结kimi-k15-的三大工程可复用亮点">
-  ✅ 总结：Kimi-K1.5 的三大<strong>工程可复用亮点</strong>
-  <a class="anchor" href="#-%e6%80%bb%e7%bb%93kimi-k15-%e7%9a%84%e4%b8%89%e5%a4%a7%e5%b7%a5%e7%a8%8b%e5%8f%af%e5%a4%8d%e7%94%a8%e4%ba%ae%e7%82%b9">#</a>
-</h2>
+<h2 id="-总结kimi-k15-的三大工程可复用亮点">✅ 总结：Kimi-K1.5 的三大<strong>工程可复用亮点</strong><a class="anchor" href="#-%e6%80%bb%e7%bb%93kimi-k15-%e7%9a%84%e4%b8%89%e5%a4%a7%e5%b7%a5%e7%a8%8b%e5%8f%af%e5%a4%8d%e7%94%a8%e4%ba%ae%e7%82%b9">#</a></h2>
 <ol>
 <li><strong>RL 数据精筛三原则</strong>（多样+动态难度+可评估）——可直接用于自建 RL pipeline；</li>
 <li><strong>Long2Short 迁移技术</strong>（尤其权重融合）——低成本部署轻量高能模型；</li>
 <li><strong>拒绝采样 + 优先采样 + 课程学习</strong> 组合拳 —— 提升训练效率与收敛质量。</li>
 </ol>
-<blockquote>
+<blockquote class='book-hint '>
 <p>作者：chaofa｜全网同名<br>
-原文链接：https://yuanchaofa.com/post/kimi-k1.5-paper-reading-notes.html</p></blockquote>
-<p>如需导出为 PDF/PPT 或提取某部分细节（如代码测试生成流程），我可进一步整理。</p>
-<h2 id="参考">
-  参考
-  <a class="anchor" href="#%e5%8f%82%e8%80%83">#</a>
-</h2>
+原文链接：https://yuanchaofa.com/post/kimi-k1.5-paper-reading-notes.html</p>
+</blockquote><p>如需导出为 PDF/PPT 或提取某部分细节（如代码测试生成流程），我可进一步整理。</p>
+<h2 id="参考">参考<a class="anchor" href="#%e5%8f%82%e8%80%83">#</a></h2>
 <p>以下是对 <a href="https://yuanchaofa.com/post/kimi-k1.5-paper-reading-notes.html">《深度解读 Kimi-K1.5，真正了解 RL 数据是怎么筛选的》</a> 的<strong>结构化摘要</strong>，保留原文关键图片与核心要点，便于快速把握 Kimi-K1.5 的技术亮点与工程实践细节。</p>
 <p><a href="https://zhuanlan.zhihu.com/p/19612718816">【论文解读】Kimi-k1.5：无需复杂搜索，Long Context + RL就能实现复杂推理</a></p>
 </article>
@@ -2929,36 +3624,72 @@ https://github.com/alex-shpak/hugo-book
         
   <div class="flex flex-wrap justify-between">
 
+<div>
 
+</div>
 
+<div>
 
+</div>
 
 </div>
 
 
 
-  <script>(function(){function e(e){const t=window.getSelection(),n=document.createRange();n.selectNodeContents(e),t.removeAllRanges(),t.addRange(n)}document.querySelectorAll("pre code").forEach(t=>{t.addEventListener("click",function(){if(window.getSelection().toString())return;e(t.parentElement),navigator.clipboard&&navigator.clipboard.writeText(t.parentElement.textContent)})})})()</script>
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2-thinking/" class="flex align-center">
+        <img src="/www6vAlgo/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>Kimi K2 Thinking</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/K2A1/" class="flex align-center">
+        <span>(A1)K2 论文</span>
+        <img src="/www6vAlgo/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
 
 
  
         
-      </footer>
-
-      
   
   <div class="book-comments">
 
 </div>
   
  
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
 
       <label for="menu-control" class="hidden book-menu-overlay"></label>
     </div>
 
     
-    <aside class="book-toc">
-      <div class="book-toc-content">
-        
+  
+  <aside class="book-toc">
+    <div class="book-toc-content">
+      
   
 <nav id="TableOfContents">
   <ul>
@@ -3005,15 +3736,24 @@ https://github.com/alex-shpak/hugo-book
 </nav>
 
 
+
+    </div>
+  </aside>
+  
  
-      </div>
-    </aside>
-    
   </main>
 
   
 </body>
 </html>
+
+
+
+
+
+
+
+
 
 
 

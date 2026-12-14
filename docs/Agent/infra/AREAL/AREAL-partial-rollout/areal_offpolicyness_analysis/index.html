@@ -1,102 +1,67 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
-<head>
-  <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="
-  AReaL 中的 Off-policyness 与 Partial Rollouts 实现详解
-  #
-
-
-  概述
-  #
-
-AReaL 框架通过异步推理和训练分离的架构，实现了高效的分布式 RL 训练。在这个过程中，核心挑战是如何处理：
-
-Off-policyness（策略过时性）：推理引擎使用的模型版本可能落后于训练引擎的版本
-Partial Rollouts（部分轨迹）：单个生成序列可能跨越多个模型版本
-
-本文将深入分析 AReaL 如何通过 StalenessManager、版本跟踪机制和 WorkflowExecutor 来管理这些问题。
-
-
-  1. Off-policyness 控制机制
-  #
-
-
-  1.1 配置参数
-  #
-
-AReaL 通过 max_head_offpolicyness 参数控制允许的最大版本差：
-rollout:
-  max_head_offpolicyness: 4  # 允许推理版本最多落后训练版本 4 步
-关键配置说明：
-
-0：同步 RL（推理和训练完全同步，用于调试）
-2-8：典型异步范围（根据模型大小和更新频率调整）
-更高值：提高吞吐量，但可能降低训练稳定性
-
-
-  1.2 StalenessManager 核心实现
-  #
-
-StalenessManager 是控制 off-policyness 的核心组件，位于 areal/core/staleness_manager.py。
-
-  1.2.1 容量计算公式
-  #
-
-def get_capacity(self) -&gt; int:
-    &#34;&#34;&#34;计算可用的新 rollout 槽位数量&#34;&#34;&#34;
-    with self.lock:
-        current_version = self.version_provider.get_version()  # 获取当前训练版本
-        
-        # 并发限制容量
-        max_concurrent_rollouts = max(1, self.max_concurrent_rollouts)
-        concurrency_capacity = max_concurrent_rollouts - self.rollout_stat.running
-        
-        # 过时性限制容量
-        ofp = self.max_staleness  # max_head_offpolicyness
-        sample_cnt = self.rollout_stat.accepted &#43; self.rollout_stat.running
-        consumer_bs = max(1, self.consumer_batch_size)
-        staleness_capacity = (ofp &#43; current_version &#43; 1) * consumer_bs - sample_cnt
-        
-        # 返回两者的最小值
-        capacity = min(concurrency_capacity, staleness_capacity)
-        return capacity
-容量计算逻辑：">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343a40">
-<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://www6v.github.io/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/">
-  <meta property="og:site_name" content="LLM 算法">
-  <meta property="og:title" content="AREAL partial-rollout">
-  <meta property="og:description" content="AReaL 中的 Off-policyness 与 Partial Rollouts 实现详解 # 概述 # AReaL 框架通过异步推理和训练分离的架构，实现了高效的分布式 RL 训练。在这个过程中，核心挑战是如何处理：
-Off-policyness（策略过时性）：推理引擎使用的模型版本可能落后于训练引擎的版本 Partial Rollouts（部分轨迹）：单个生成序列可能跨越多个模型版本 本文将深入分析 AReaL 如何通过 StalenessManager、版本跟踪机制和 WorkflowExecutor 来管理这些问题。
-1. Off-policyness 控制机制 # 1.1 配置参数 # AReaL 通过 max_head_offpolicyness 参数控制允许的最大版本差：
-rollout: max_head_offpolicyness: 4 # 允许推理版本最多落后训练版本 4 步 关键配置说明：
-0：同步 RL（推理和训练完全同步，用于调试） 2-8：典型异步范围（根据模型大小和更新频率调整） 更高值：提高吞吐量，但可能降低训练稳定性 1.2 StalenessManager 核心实现 # StalenessManager 是控制 off-policyness 的核心组件，位于 areal/core/staleness_manager.py。
-1.2.1 容量计算公式 # def get_capacity(self) -&gt; int: &#34;&#34;&#34;计算可用的新 rollout 槽位数量&#34;&#34;&#34; with self.lock: current_version = self.version_provider.get_version() # 获取当前训练版本 # 并发限制容量 max_concurrent_rollouts = max(1, self.max_concurrent_rollouts) concurrency_capacity = max_concurrent_rollouts - self.rollout_stat.running # 过时性限制容量 ofp = self.max_staleness # max_head_offpolicyness sample_cnt = self.rollout_stat.accepted &#43; self.rollout_stat.running consumer_bs = max(1, self.consumer_batch_size) staleness_capacity = (ofp &#43; current_version &#43; 1) * consumer_bs - sample_cnt # 返回两者的最小值 capacity = min(concurrency_capacity, staleness_capacity) return capacity 容量计算逻辑：">
-  <meta property="og:locale" content="en">
-  <meta property="og:type" content="article">
-    <meta property="article:section" content="docs">
-<title>AREAL partial-rollout | LLM 算法</title>
-<link rel="icon" href="/www6vAlgo/favicon.png" >
-<link rel="manifest" href="/www6vAlgo/manifest.json">
-<link rel="canonical" href="https://www6v.github.io/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/">
-<link rel="stylesheet" href="/www6vAlgo/book.min.6c8b9d2a1fc95075ed7da46ca81060b39add8fff6741ac51259f768929281e2c.css" integrity="sha256-bIudKh/JUHXtfaRsqBBgs5rdj/9nQaxRJZ92iSkoHiw=" crossorigin="anonymous">
-  <script defer src="/www6vAlgo/fuse.min.js"></script>
-  <script defer src="/www6vAlgo/en.search.min.c6bdae82854efb1639987bb145d4642e7a44cb83dbd9d54b517eef198185e5e6.js" integrity="sha256-xr2ugoVO&#43;xY5mHuxRdRkLnpEy4Pb2dVLUX7vGYGF5eY=" crossorigin="anonymous"></script>
-<!--
+<head><script src="/www6vAlgo/livereload.js?mindelay=10&amp;v=2&amp;port=41769&amp;path=www6vAlgo/livereload" data-no-instant defer></script>
+  <!--
 Made with Book Theme
 https://github.com/alex-shpak/hugo-book
 -->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="AReaL 中的 Off-policyness 与 Partial Rollouts 实现详解# 概述# AReaL 框架通过异步推理和训练分离的架构，实现了高效的分布式 RL 训练。在这个过程中，核心挑战是如何处理：
+Off-policyness（策略过时性）：推理引擎使用的模型版本可能落后于训练引擎的版本 Partial Rollouts（部分轨迹）：单个生成序列可能跨越多个模型版本 本文将深入分析 AReaL 如何通过 StalenessManager、版本跟踪机制和 WorkflowExecutor 来管理这些问题。
+1. Off-policyness 控制机制# 1.1 配置参数# AReaL 通过 max_head_offpolicyness 参数控制允许的最大版本差：
+rollout: max_head_offpolicyness: 4 # 允许推理版本最多落后训练版本 4 步关键配置说明：
+0：同步 RL（推理和训练完全同步，用于调试） 2-8：典型异步范围（根据模型大小和更新频率调整） 更高值：提高吞吐量，但可能降低训练稳定性 1.2 StalenessManager 核心实现# StalenessManager 是控制 off-policyness 的核心组件，位于 areal/core/staleness_manager.py。
+1.2.1 容量计算公式# def get_capacity(self) -&gt; int: &#34;&#34;&#34;计算可用的新 rollout 槽位数量&#34;&#34;&#34; with self.lock: current_version = self.version_provider.get_version() # 获取当前训练版本 # 并发限制容量 max_concurrent_rollouts = max(1, self.max_concurrent_rollouts) concurrency_capacity = max_concurrent_rollouts - self.rollout_stat.running # 过时性限制容量 ofp = self.max_staleness # max_head_offpolicyness sample_cnt = self.rollout_stat.accepted &#43; self.rollout_stat.running consumer_bs = max(1, self.consumer_batch_size) staleness_capacity = (ofp &#43; current_version &#43; 1) * consumer_bs - sample_cnt # 返回两者的最小值 capacity = min(concurrency_capacity, staleness_capacity) return capacity容量计算逻辑：
+">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343a40">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:41769/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/">
+  <meta property="og:site_name" content="LLM 算法">
+  <meta property="og:title" content="AREAL partial-rollout">
+  <meta property="og:description" content="AReaL 中的 Off-policyness 与 Partial Rollouts 实现详解# 概述# AReaL 框架通过异步推理和训练分离的架构，实现了高效的分布式 RL 训练。在这个过程中，核心挑战是如何处理：
+Off-policyness（策略过时性）：推理引擎使用的模型版本可能落后于训练引擎的版本 Partial Rollouts（部分轨迹）：单个生成序列可能跨越多个模型版本 本文将深入分析 AReaL 如何通过 StalenessManager、版本跟踪机制和 WorkflowExecutor 来管理这些问题。
+1. Off-policyness 控制机制# 1.1 配置参数# AReaL 通过 max_head_offpolicyness 参数控制允许的最大版本差：
+rollout: max_head_offpolicyness: 4 # 允许推理版本最多落后训练版本 4 步关键配置说明：
+0：同步 RL（推理和训练完全同步，用于调试） 2-8：典型异步范围（根据模型大小和更新频率调整） 更高值：提高吞吐量，但可能降低训练稳定性 1.2 StalenessManager 核心实现# StalenessManager 是控制 off-policyness 的核心组件，位于 areal/core/staleness_manager.py。
+1.2.1 容量计算公式# def get_capacity(self) -&gt; int: &#34;&#34;&#34;计算可用的新 rollout 槽位数量&#34;&#34;&#34; with self.lock: current_version = self.version_provider.get_version() # 获取当前训练版本 # 并发限制容量 max_concurrent_rollouts = max(1, self.max_concurrent_rollouts) concurrency_capacity = max_concurrent_rollouts - self.rollout_stat.running # 过时性限制容量 ofp = self.max_staleness # max_head_offpolicyness sample_cnt = self.rollout_stat.accepted &#43; self.rollout_stat.running consumer_bs = max(1, self.consumer_batch_size) staleness_capacity = (ofp &#43; current_version &#43; 1) * consumer_bs - sample_cnt # 返回两者的最小值 capacity = min(concurrency_capacity, staleness_capacity) return capacity容量计算逻辑：">
+  <meta property="og:locale" content="en">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="docs">
+
+
+  <meta itemprop="name" content="AREAL partial-rollout">
+  <meta itemprop="description" content="AReaL 中的 Off-policyness 与 Partial Rollouts 实现详解# 概述# AReaL 框架通过异步推理和训练分离的架构，实现了高效的分布式 RL 训练。在这个过程中，核心挑战是如何处理：
+Off-policyness（策略过时性）：推理引擎使用的模型版本可能落后于训练引擎的版本 Partial Rollouts（部分轨迹）：单个生成序列可能跨越多个模型版本 本文将深入分析 AReaL 如何通过 StalenessManager、版本跟踪机制和 WorkflowExecutor 来管理这些问题。
+1. Off-policyness 控制机制# 1.1 配置参数# AReaL 通过 max_head_offpolicyness 参数控制允许的最大版本差：
+rollout: max_head_offpolicyness: 4 # 允许推理版本最多落后训练版本 4 步关键配置说明：
+0：同步 RL（推理和训练完全同步，用于调试） 2-8：典型异步范围（根据模型大小和更新频率调整） 更高值：提高吞吐量，但可能降低训练稳定性 1.2 StalenessManager 核心实现# StalenessManager 是控制 off-policyness 的核心组件，位于 areal/core/staleness_manager.py。
+1.2.1 容量计算公式# def get_capacity(self) -&gt; int: &#34;&#34;&#34;计算可用的新 rollout 槽位数量&#34;&#34;&#34; with self.lock: current_version = self.version_provider.get_version() # 获取当前训练版本 # 并发限制容量 max_concurrent_rollouts = max(1, self.max_concurrent_rollouts) concurrency_capacity = max_concurrent_rollouts - self.rollout_stat.running # 过时性限制容量 ofp = self.max_staleness # max_head_offpolicyness sample_cnt = self.rollout_stat.accepted &#43; self.rollout_stat.running consumer_bs = max(1, self.consumer_batch_size) staleness_capacity = (ofp &#43; current_version &#43; 1) * consumer_bs - sample_cnt # 返回两者的最小值 capacity = min(concurrency_capacity, staleness_capacity) return capacity容量计算逻辑：">
+  <meta itemprop="wordCount" content="1822">
+
+<title>AREAL partial-rollout | LLM 算法</title>
+<link rel="icon" href="/www6vAlgo/favicon.png" >
+<link rel="manifest" href="/www6vAlgo/manifest.json">
+<link rel="canonical" href="http://localhost:41769/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/">
+<link rel="stylesheet" href="/www6vAlgo/book.min.cc2c524ed250aac81b23d1f4af87344917b325208841feca0968fe450f570575.css" integrity="sha256-zCxSTtJQqsgbI9H0r4c0SRezJSCIQf7KCWj&#43;RQ9XBXU=" crossorigin="anonymous">
+
+
+  <script defer src="/www6vAlgo/fuse.min.js"></script>
+  <script defer src="/www6vAlgo/en.search.min.55e674a7ab83d51b2ead301cf45f2d6472ef48c05ddb8cf6e4c8ea119f55c10b.js" integrity="sha256-VeZ0p6uD1RsurTAc9F8tZHLvSMBd24z25MjqEZ9VwQs=" crossorigin="anonymous"></script>
+
+
+
   
 </head>
-<body dir="ltr">
+<body dir="ltr" class="book-kind-page book-type-docs">
   <input type="checkbox" class="hidden toggle" id="menu-control" />
   <input type="checkbox" class="hidden toggle" id="toc-control" />
   <main class="container flex">
-    <aside class="book-menu">
-      <div class="book-menu-content">
-        
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
   <nav>
 <h2 class="book-brand">
   <a class="flex align-center" href="/www6vAlgo/"><span>LLM 算法</span>
@@ -105,7 +70,10 @@ https://github.com/alex-shpak/hugo-book
 
 
 <div class="book-search hidden">
-  <input type="text" id="book-search-input" placeholder="Search" aria-label="Search" maxlength="64" data-hotkeys="s/" />
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
   <div class="book-search-spinner hidden"></div>
   <ul id="book-search-results"></ul>
 </div>
@@ -123,8 +91,6 @@ https://github.com/alex-shpak/hugo-book
 
 
 
-
-
   
   <ul>
     
@@ -135,9 +101,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-ca51f083a72ceb6f7ce7aac637ec4cff" class="toggle"  />
-    <label for="section-ca51f083a72ceb6f7ce7aac637ec4cff" class="flex justify-between">
-      <a role="button" class="">DeepLearning</a>
+    <input type="checkbox" id="section-d2e63d23b29cfc28b3bf650ee082da12" class="toggle"  />
+    <label for="section-d2e63d23b29cfc28b3bf650ee082da12" class="flex">
+      <a role="button" class="">
+        DeepLearning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -151,9 +119,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-ca800fece441ac3e580321c74f3e9d49" class="toggle"  />
-    <label for="section-ca800fece441ac3e580321c74f3e9d49" class="flex justify-between">
-      <a role="button" class="">basic</a>
+    <input type="checkbox" id="section-6605eaa8f449afdbde6e77fa8eedcb0b" class="toggle"  />
+    <label for="section-6605eaa8f449afdbde6e77fa8eedcb0b" class="flex">
+      <a role="button" class="">
+        basic</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -167,7 +137,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeepLearning/" class="">Deep Learning</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeepLearning/" class="">
+      Deep Learning</a>
   
 
           
@@ -185,7 +156,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningForwardBackward/" class="">(原理&amp;实战)前向/反向传播</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningForwardBackward/" class="">
+      (原理&amp;实战)前向/反向传播</a>
   
 
           
@@ -203,7 +175,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningLoss/" class="">(原理&amp;实战)交叉熵损失</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningLoss/" class="">
+      (原理&amp;实战)交叉熵损失</a>
   
 
           
@@ -221,7 +194,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningOverfitting/" class="">(原理)过拟合</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningOverfitting/" class="">
+      (原理)过拟合</a>
   
 
           
@@ -239,7 +213,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/Pytorch/" class="">(实战)PyTorch</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/Pytorch/" class="">
+      (实战)PyTorch</a>
   
 
           
@@ -262,9 +237,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1a190617d0c8a17ae9ae2d3ed30bd150" class="toggle"  />
-    <label for="section-1a190617d0c8a17ae9ae2d3ed30bd150" class="flex justify-between">
-      <a role="button" class="">正则化</a>
+    <input type="checkbox" id="section-2e7de56959fd17c93ef3617d87d33a2c" class="toggle"  />
+    <label for="section-2e7de56959fd17c93ef3617d87d33a2c" class="flex">
+      <a role="button" class="">
+        正则化</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -278,7 +255,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/WeightDecay/" class="">(原理&amp;实战)权重衰减</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/WeightDecay/" class="">
+      (原理&amp;实战)权重衰减</a>
   
 
           
@@ -296,7 +274,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/Dropout/" class="">(原理&amp;实战)Dropout</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/Dropout/" class="">
+      (原理&amp;实战)Dropout</a>
   
 
           
@@ -319,9 +298,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1424866912bd75b061251f3b3e940596" class="toggle"  />
-    <label for="section-1424866912bd75b061251f3b3e940596" class="flex justify-between">
-      <a role="button" class="">网络优化</a>
+    <input type="checkbox" id="section-f2e8020e001a6b0ba870e31c065d7d65" class="toggle"  />
+    <label for="section-f2e8020e001a6b0ba870e31c065d7d65" class="flex">
+      <a role="button" class="">
+        网络优化</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -335,7 +316,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningLearningRate/" class="">(原理)学习率</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningLearningRate/" class="">
+      (原理)学习率</a>
   
 
           
@@ -353,7 +335,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningBatchsize/" class="">(原理)Batchsize</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningBatchsize/" class="">
+      (原理)Batchsize</a>
   
 
           
@@ -371,7 +354,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningNorm/" class="">规范化 Norm</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningNorm/" class="">
+      规范化 Norm</a>
   
 
           
@@ -389,7 +373,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningGradOpt/" class="">(原理)梯度优化</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningGradOpt/" class="">
+      (原理)梯度优化</a>
   
 
           
@@ -412,9 +397,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d175a581e6d1d294c2886df9f4e638fd" class="toggle"  />
-    <label for="section-d175a581e6d1d294c2886df9f4e638fd" class="flex justify-between">
-      <a role="button" class="">Transformer</a>
+    <input type="checkbox" id="section-22df41bc6b3a3a1c0dde8c824d049244" class="toggle"  />
+    <label for="section-22df41bc6b3a3a1c0dde8c824d049244" class="flex">
+      <a role="button" class="">
+        Transformer</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -428,7 +415,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Transformer/" class="">(原理)Transformer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Transformer/" class="">
+      (原理)Transformer</a>
   
 
           
@@ -446,7 +434,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/SelfAttention/" class="">(原理)Self-Attention</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/SelfAttention/" class="">
+      (原理)Self-Attention</a>
   
 
           
@@ -464,7 +453,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/ModelGQA/" class="">(原理)GQA</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/ModelGQA/" class="">
+      (原理)GQA</a>
   
 
           
@@ -482,7 +472,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TransformerCode/" class="">(实战)Transformer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TransformerCode/" class="">
+      (实战)Transformer</a>
   
 
           
@@ -500,7 +491,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TrainTokenizer/" class="">Tokenizer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TrainTokenizer/" class="">
+      Tokenizer</a>
   
 
           
@@ -518,9 +510,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-986dec1b5e65fdcdcaa6d6a6bdce0c55" class="toggle"  />
-    <label for="section-986dec1b5e65fdcdcaa6d6a6bdce0c55" class="flex justify-between">
-      <a role="button" class="">Embedding</a>
+    <input type="checkbox" id="section-d1b70874acbcadd904a98ddabaa65711" class="toggle"  />
+    <label for="section-d1b70874acbcadd904a98ddabaa65711" class="flex">
+      <a role="button" class="">
+        Embedding</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -534,7 +528,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/survey/" class="">(Survey)Embedding</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/survey/" class="">
+      (Survey)Embedding</a>
   
 
           
@@ -552,617 +547,14 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/Embedding/" class="">(原理)Embedding</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/Embedding/" class="">
+      (原理)Embedding</a>
   
 
           
   <ul>
     
   </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li class="book-section-flat" >
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-47d8239bc563cf0526676851b768f952" class="toggle"  />
-    <label for="section-47d8239bc563cf0526676851b768f952" class="flex justify-between">
-      <a role="button" class="">机器学习</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLData/" class="">机器学习-数据</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLModel/" class="">机器学习-模型</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li class="book-section-flat" >
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-4e4529562f8a7b2d9d29129d5ea9bac5" class="toggle" checked />
-    <label for="section-4e4529562f8a7b2d9d29129d5ea9bac5" class="flex justify-between">
-      <a role="button" class="">Agent</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-60b219d176761004985eb3d1d13b669b" class="toggle"  />
-    <label for="section-60b219d176761004985eb3d1d13b669b" class="flex justify-between">
-      <a role="button" class="">Deep Research</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-f0f072a0394d584d8a25ad8b8d2e588d" class="toggle"  />
-    <label for="section-f0f072a0394d584d8a25ad8b8d2e588d" class="flex justify-between">
-      <a role="button" class="">Survey</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/Survey/" class="">Survey</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/TongyiDeepresearchNT/" class="">(NT)Tongyi DeepResearch</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-2b697507cc5afe0d0d3a9e33baa16d54" class="toggle"  />
-    <label for="section-2b697507cc5afe0d0d3a9e33baa16d54" class="flex justify-between">
-      <a role="button" class="">Search</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Search-R1/" class="">Search-R1</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/websailer/" class="">WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Kimi-Researcher/" class="">Kimi-Researcher</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/A1websailer/" class="">(A1)WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/NTwebsailer/" class="">(NT)WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ea73c6f1ab732373f29d955cc823fb27" class="toggle"  />
-    <label for="section-ea73c6f1ab732373f29d955cc823fb27" class="flex justify-between">
-      <a role="button" class="">Agentic RL</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-0d41075c5b4525f04c44a1ab283f6633" class="toggle"  />
-    <label for="section-0d41075c5b4525f04c44a1ab283f6633" class="flex justify-between">
-      <a role="button" class="">Survey</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/survey/survey/" class="">(Survey)Agentic RL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-e93f77db75a578ffc7c9756362505d3f" class="toggle"  />
-    <label for="section-e93f77db75a578ffc7c9756362505d3f" class="flex justify-between">
-      <a role="button" class="">Tool</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/OTC/" class="">OTC</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ReTool/" class="">ReTool</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ToolRL/" class="">ToolRL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ae322d2a9ee4cad39082f50bf62a89c2" class="toggle" checked />
-    <label for="section-ae322d2a9ee4cad39082f50bf62a89c2" class="flex justify-between">
-      <a role="button" class="">infra</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/ROLL/" class="">(原理&amp;实践)ROLL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ab5ee90ca06130a7d987b7c7a73b3f78" class="toggle"  />
-    <label for="section-ab5ee90ca06130a7d987b7c7a73b3f78" class="flex justify-between">
-      <a role="button" class="">verl</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verlA1/" class="">(A1)veRL架构</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verl/" class="">HybridFlow[veRL]</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verl_rewardA1/" class="">(A1)veRL自定义奖励计算</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/veRLConfig/" class="">(原理&amp;实战)veRL Config</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-f9253511c5ccbde840cbc205d12226df" class="toggle" checked />
-    <label for="section-f9253511c5ccbde840cbc205d12226df" class="flex justify-between">
-      <a role="button" class="">AREAL</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-NT/" class="">(NT)AREAL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL/" class="">(原理|实践)AREAL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/" class="active">AREAL partial-rollout</a>
-  
 
         </li>
       
@@ -1189,9 +581,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-8289f046e5a8f2479317b06c48dded09" class="toggle"  />
-    <label for="section-8289f046e5a8f2479317b06c48dded09" class="flex justify-between">
-      <a role="button" class="">强化学习</a>
+    <input type="checkbox" id="section-6f2f48fc2c6a928674b03eb6f9d140cb" class="toggle"  />
+    <label for="section-6f2f48fc2c6a928674b03eb6f9d140cb" class="flex">
+      <a role="button" class="">
+        机器学习</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1205,9 +599,54 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-fd4324249788d4f101352645b9815095" class="toggle"  />
-    <label for="section-fd4324249788d4f101352645b9815095" class="flex justify-between">
-      <a role="button" class="">Core</a>
+    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLData/" class="">
+      机器学习-数据</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLModel/" class="">
+      机器学习-模型</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li class="book-section-flat" >
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-65f09663c316fb5a9d0360f96ccd7c5b" class="toggle" checked />
+    <label for="section-65f09663c316fb5a9d0360f96ccd7c5b" class="flex">
+      <a role="button" class="">
+        Agent</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1221,9 +660,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-a4b91a8ec30520aa20445e5046653468" class="toggle"  />
-    <label for="section-a4b91a8ec30520aa20445e5046653468" class="flex justify-between">
-      <a role="button" class="">PPO family</a>
+    <input type="checkbox" id="section-3aa681e3174115388299925d90d06d43" class="toggle"  />
+    <label for="section-3aa681e3174115388299925d90d06d43" class="flex">
+      <a role="button" class="">
+        Deep Research</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1237,68 +678,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO/" class="">(原理)PPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO1/" class="">(原理)PPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/RewardModel/" class="">(原理|实现)PPO-RewardModel</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-792edea28c7fa6c149b193954c187e3e" class="toggle"  />
-    <label for="section-792edea28c7fa6c149b193954c187e3e" class="flex justify-between">
-      <a role="button" class="">GRPO Family</a>
+    <input type="checkbox" id="section-ced73a82b127c00075e05dcd39d2ca3a" class="toggle"  />
+    <label for="section-ced73a82b127c00075e05dcd39d2ca3a" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1312,7 +696,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPODeepseek/" class="">(实战)GRPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/Survey/" class="">
+      Survey</a>
   
 
           
@@ -1330,25 +715,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPO/" class="">(原理)GRPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/DAPO/" class="">(原理)DAPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/TongyiDeepresearchNT/" class="">
+      (NT)Tongyi DeepResearch</a>
   
 
           
@@ -1371,7 +739,26 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/compare/" class="">(原理) 综述</a>
+    <input type="checkbox" id="section-6312a7805bfd9d31ada80d32414247b6" class="toggle"  />
+    <label for="section-6312a7805bfd9d31ada80d32414247b6" class="flex">
+      <a role="button" class="">
+        Search</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Search-R1/" class="">
+      Search-R1</a>
   
 
           
@@ -1389,7 +776,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/DPO/" class="">(原理|实现)DPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/websailer/" class="">
+      WebSailor</a>
   
 
           
@@ -1407,7 +795,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/unified/" class="">unified paradigm</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Kimi-Researcher/" class="">
+      Kimi-Researcher</a>
   
 
           
@@ -1425,7 +814,675 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/RLVR/" class="">RLVR</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/A1websailer/" class="">
+      (A1)WebSailor</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/NTwebsailer/" class="">
+      (NT)WebSailor</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-a5be3cf2b8c00e8acf5cc6f8ea2f4963" class="toggle"  />
+    <label for="section-a5be3cf2b8c00e8acf5cc6f8ea2f4963" class="flex">
+      <a role="button" class="">
+        Agentic RL</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3320363b6f4962c864e4eda0cf576c3c" class="toggle"  />
+    <label for="section-3320363b6f4962c864e4eda0cf576c3c" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/survey/survey/" class="">
+      (Survey)Agentic RL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-be64275b84f52939b73d85a4b0c8b13d" class="toggle"  />
+    <label for="section-be64275b84f52939b73d85a4b0c8b13d" class="flex">
+      <a role="button" class="">
+        Tool</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/OTC/" class="">
+      OTC</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ReTool/" class="">
+      ReTool</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ToolRL/" class="">
+      ToolRL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e37d32e0b32f8ea10de0dff8a962d406" class="toggle" checked />
+    <label for="section-e37d32e0b32f8ea10de0dff8a962d406" class="flex">
+      <a role="button" class="">
+        infra</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/ROLL/" class="">
+      (原理&amp;实践)ROLL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-57293341230541d5818b52203a315c24" class="toggle"  />
+    <label for="section-57293341230541d5818b52203a315c24" class="flex">
+      <a role="button" class="">
+        verl</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verlA1/" class="">
+      (A1)veRL架构</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verl/" class="">
+      HybridFlow[veRL]</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verl_rewardA1/" class="">
+      (A1)veRL自定义奖励计算</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/veRLConfig/" class="">
+      (原理&amp;实战)veRL Config</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4c86a64de2b7e7589301857005cb3d95" class="toggle" checked />
+    <label for="section-4c86a64de2b7e7589301857005cb3d95" class="flex">
+      <a role="button" class="">
+        AREAL</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-NT/" class="">
+      (NT)AREAL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL/" class="">
+      (原理|实践)AREAL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/" class="active">
+      AREAL partial-rollout</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li class="book-section-flat" >
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-954bf7bd5baff0c935267957cd2a93ef" class="toggle"  />
+    <label for="section-954bf7bd5baff0c935267957cd2a93ef" class="flex">
+      <a role="button" class="">
+        强化学习</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2ccc701a788c9b184c6d4ad896e7c661" class="toggle"  />
+    <label for="section-2ccc701a788c9b184c6d4ad896e7c661" class="flex">
+      <a role="button" class="">
+        Core</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2dac25769fe92c344724a1e134cd4833" class="toggle"  />
+    <label for="section-2dac25769fe92c344724a1e134cd4833" class="flex">
+      <a role="button" class="">
+        PPO family</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO/" class="">
+      (原理)PPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO1/" class="">
+      (原理)PPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/RewardModel/" class="">
+      (原理|实现)PPO-RewardModel</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9ad46934205661b2a81381ffc6bfc6e6" class="toggle"  />
+    <label for="section-9ad46934205661b2a81381ffc6bfc6e6" class="flex">
+      <a role="button" class="">
+        GRPO Family</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPODeepseek/" class="">
+      (实战)GRPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPO/" class="">
+      (原理)GRPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/DAPO/" class="">
+      (原理)DAPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/compare/" class="">
+      (原理) 综述</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/DPO/" class="">
+      (原理|实现)DPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/unified/" class="">
+      unified paradigm</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/RLVR/" class="">
+      RLVR</a>
   
 
           
@@ -1453,9 +1510,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-74da2f7bc7a3fb6c948028291efa6462" class="toggle"  />
-    <label for="section-74da2f7bc7a3fb6c948028291efa6462" class="flex justify-between">
-      <a role="button" class="">LLM</a>
+    <input type="checkbox" id="section-e5336dd8a1f9de3761e4891e157fa2f9" class="toggle"  />
+    <label for="section-e5336dd8a1f9de3761e4891e157fa2f9" class="flex">
+      <a role="button" class="">
+        LLM</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1469,9 +1528,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-50717b22c392318484ed92082d544dd2" class="toggle"  />
-    <label for="section-50717b22c392318484ed92082d544dd2" class="flex justify-between">
-      <a role="button" class="">Survey</a>
+    <input type="checkbox" id="section-e9a7e968d94bf80d5f653220156551ac" class="toggle"  />
+    <label for="section-e9a7e968d94bf80d5f653220156551ac" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1485,7 +1546,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LargeModelSurvey/" class="">(综述)大模型</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LargeModelSurvey/" class="">
+      (综述)大模型</a>
   
 
           
@@ -1503,7 +1565,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LargeModel/" class="">大模型</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LargeModel/" class="">
+      大模型</a>
   
 
           
@@ -1521,7 +1584,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Deep-Dive/" class="">LLM Deep Dive</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Deep-Dive/" class="">
+      LLM Deep Dive</a>
   
 
           
@@ -1539,7 +1603,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Compare/" class="">LLM架构演进</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Compare/" class="">
+      LLM架构演进</a>
   
 
           
@@ -1557,7 +1622,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LeaderBoard/" class="">大模型 排行榜</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LeaderBoard/" class="">
+      大模型 排行榜</a>
   
 
           
@@ -1580,9 +1646,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-fb69e8f04a6f9bb8fb43ebdb9607c2d9" class="toggle"  />
-    <label for="section-fb69e8f04a6f9bb8fb43ebdb9607c2d9" class="flex justify-between">
-      <a role="button" class="">Dense</a>
+    <input type="checkbox" id="section-57a1c2a6210c773ac812d63f943d4cdf" class="toggle"  />
+    <label for="section-57a1c2a6210c773ac812d63f943d4cdf" class="flex">
+      <a role="button" class="">
+        Dense</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1596,7 +1664,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Family/" class="">GPT 系列</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Family/" class="">
+      GPT 系列</a>
   
 
           
@@ -1614,7 +1683,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Llama/" class="">LLaMA</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Llama/" class="">
+      LLaMA</a>
   
 
           
@@ -1632,7 +1702,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/LlamaFamily/" class="">LLaMA 家族</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/LlamaFamily/" class="">
+      LLaMA 家族</a>
   
 
           
@@ -1650,7 +1721,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Llama3-1/" class="">Llama3.1</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Llama3-1/" class="">
+      Llama3.1</a>
   
 
           
@@ -1668,7 +1740,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/BERT/" class="">(原理)BERT</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/BERT/" class="">
+      (原理)BERT</a>
   
 
           
@@ -1691,9 +1764,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-00115c923a3b56db78447633045b86e5" class="toggle"  />
-    <label for="section-00115c923a3b56db78447633045b86e5" class="flex justify-between">
-      <a role="button" class="">Reasoning</a>
+    <input type="checkbox" id="section-67452e561e889cd407a677c8ed5a1ebc" class="toggle"  />
+    <label for="section-67452e561e889cd407a677c8ed5a1ebc" class="flex">
+      <a role="button" class="">
+        Reasoning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1707,9 +1782,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-eb6efb7e57d9b3bd5d67d76eb45cf382" class="toggle"  />
-    <label for="section-eb6efb7e57d9b3bd5d67d76eb45cf382" class="flex justify-between">
-      <a role="button" class="">Survey</a>
+    <input type="checkbox" id="section-9c08cb15bd6d12be1c36f208ab305cf1" class="toggle"  />
+    <label for="section-9c08cb15bd6d12be1c36f208ab305cf1" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1723,7 +1800,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningTTS/" class="">(Survey) Test-Time Scaling</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningTTS/" class="">
+      (Survey) Test-Time Scaling</a>
   
 
           
@@ -1741,7 +1819,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningPostTraining/" class="">(Survey)Reasoning LLM Post-Training</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningPostTraining/" class="">
+      (Survey)Reasoning LLM Post-Training</a>
   
 
           
@@ -1764,9 +1843,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1a4f5c4ee7bee807e0e4278f7f7d8719" class="toggle"  />
-    <label for="section-1a4f5c4ee7bee807e0e4278f7f7d8719" class="flex justify-between">
-      <a role="button" class="">Qwen</a>
+    <input type="checkbox" id="section-b67a80ff6085ad2a0b9b0289674d6557" class="toggle"  />
+    <label for="section-b67a80ff6085ad2a0b9b0289674d6557" class="flex">
+      <a role="button" class="">
+        Qwen</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1780,7 +1861,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3/" class="">Qwen3</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3/" class="">
+      Qwen3</a>
   
 
           
@@ -1798,7 +1880,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3-report/" class="">Qwen3 Report</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3-report/" class="">
+      Qwen3 Report</a>
   
 
           
@@ -1816,7 +1899,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/qwen-next/" class="">(原理)Qwen3-Next</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/qwen-next/" class="">
+      (原理)Qwen3-Next</a>
   
 
           
@@ -1839,9 +1923,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-4a652c2712b37ada613861578ed20563" class="toggle"  />
-    <label for="section-4a652c2712b37ada613861578ed20563" class="flex justify-between">
-      <a role="button" class="">Deepseek</a>
+    <input type="checkbox" id="section-872fa1a656f7c492ecbf5ca6fd57e680" class="toggle"  />
+    <label for="section-872fa1a656f7c492ecbf5ca6fd57e680" class="flex">
+      <a role="button" class="">
+        Deepseek</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1855,9 +1941,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-48f04557895a93e37ea069284a46fb42" class="toggle"  />
-    <label for="section-48f04557895a93e37ea069284a46fb42" class="flex justify-between">
-      <a role="button" class="">Post-training</a>
+    <input type="checkbox" id="section-a927a823d034505e2095a6f447ceb75d" class="toggle"  />
+    <label for="section-a927a823d034505e2095a6f447ceb75d" class="flex">
+      <a role="button" class="">
+        Post-training</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1871,7 +1959,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekDistill/" class="">(实战)Deepseek 蒸馏</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekDistill/" class="">
+      (实战)Deepseek 蒸馏</a>
   
 
           
@@ -1889,7 +1978,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekSFT/" class="">(实战)Deepseek R1 SFT</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekSFT/" class="">
+      (实战)Deepseek R1 SFT</a>
   
 
           
@@ -1912,9 +2002,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-3e1c0837357e9aacf6d05cbed5dc4d1f" class="toggle"  />
-    <label for="section-3e1c0837357e9aacf6d05cbed5dc4d1f" class="flex justify-between">
-      <a role="button" class="">R1</a>
+    <input type="checkbox" id="section-f3cb9a16da7dbf1a596b857462882592" class="toggle"  />
+    <label for="section-f3cb9a16da7dbf1a596b857462882592" class="flex">
+      <a role="button" class="">
+        R1</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1928,7 +2020,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain2/" class="">解读 DeepSeek[邱锡鹏]</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain2/" class="">
+      解读 DeepSeek[邱锡鹏]</a>
   
 
           
@@ -1946,7 +2039,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain1/" class="">解读 DeepSeek[刘知远]</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain1/" class="">
+      解读 DeepSeek[刘知远]</a>
   
 
           
@@ -1964,7 +2058,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/ReasoningLLM/" class="">(原理)Reasoning LLM</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/ReasoningLLM/" class="">
+      (原理)Reasoning LLM</a>
   
 
           
@@ -1982,7 +2077,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekR1/" class="">(原理) DeepSeek R1</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekR1/" class="">
+      (原理) DeepSeek R1</a>
   
 
           
@@ -2005,9 +2101,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1e90ca9a2107f4bd9f4516a445b1bdcf" class="toggle"  />
-    <label for="section-1e90ca9a2107f4bd9f4516a445b1bdcf" class="flex justify-between">
-      <a role="button" class="">V3</a>
+    <input type="checkbox" id="section-1f83d847a938478d65de7370768504fc" class="toggle"  />
+    <label for="section-1f83d847a938478d65de7370768504fc" class="flex">
+      <a role="button" class="">
+        V3</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2021,7 +2119,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/V3/DeepSeek/" class="">DeepSeek V3</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/V3/DeepSeek/" class="">
+      DeepSeek V3</a>
   
 
           
@@ -2049,9 +2148,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d9743338127b6aab5ee87bc9bc97be5e" class="toggle"  />
-    <label for="section-d9743338127b6aab5ee87bc9bc97be5e" class="flex justify-between">
-      <a role="button" class="">kimi</a>
+    <input type="checkbox" id="section-b8019ef5ad9abe8afc30e5bdaf392bf9" class="toggle"  />
+    <label for="section-b8019ef5ad9abe8afc30e5bdaf392bf9" class="flex">
+      <a role="button" class="">
+        kimi</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2065,7 +2166,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2/" class="">(翻译)kimi k2</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2/" class="">
+      (翻译)kimi k2</a>
   
 
           
@@ -2083,7 +2185,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2-thinking/" class="">Kimi K2 Thinking</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2-thinking/" class="">
+      Kimi K2 Thinking</a>
   
 
           
@@ -2101,7 +2204,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/" class="">Kimi1.5</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/" class="">
+      Kimi1.5</a>
   
 
           
@@ -2119,7 +2223,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/K2A1/" class="">(A1)K2 论文</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/K2A1/" class="">
+      (A1)K2 论文</a>
   
 
           
@@ -2142,9 +2247,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-6d0afc3f46dbf37aaf932c7a930559a9" class="toggle"  />
-    <label for="section-6d0afc3f46dbf37aaf932c7a930559a9" class="flex justify-between">
-      <a role="button" class="">Overthinking</a>
+    <input type="checkbox" id="section-4aaf38d029dce54e864e03110323ca43" class="toggle"  />
+    <label for="section-4aaf38d029dce54e864e03110323ca43" class="flex">
+      <a role="button" class="">
+        Overthinking</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2158,7 +2265,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Overthinking/survey/" class="">(Survey)Overthinking</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Overthinking/survey/" class="">
+      (Survey)Overthinking</a>
   
 
           
@@ -2181,9 +2289,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-5366419f34f701d933f9513a09b5b014" class="toggle"  />
-    <label for="section-5366419f34f701d933f9513a09b5b014" class="flex justify-between">
-      <a role="button" class="">快慢思考</a>
+    <input type="checkbox" id="section-161fde06d727574c230c9e94a41c8c25" class="toggle"  />
+    <label for="section-161fde06d727574c230c9e94a41c8c25" class="flex">
+      <a role="button" class="">
+        快慢思考</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2207,9 +2317,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-69a7d42415bc536b90d48518db8c889c" class="toggle"  />
-    <label for="section-69a7d42415bc536b90d48518db8c889c" class="flex justify-between">
-      <a role="button" class="">MOE</a>
+    <input type="checkbox" id="section-ad2d2dad2d885ec3ccd6498a34e51181" class="toggle"  />
+    <label for="section-ad2d2dad2d885ec3ccd6498a34e51181" class="flex">
+      <a role="button" class="">
+        MOE</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2223,7 +2335,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/ModelMOE/" class="">(原理)Visual  MOE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/ModelMOE/" class="">
+      (原理)Visual  MOE</a>
   
 
           
@@ -2241,7 +2354,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/ModelMOECode/" class="">(代码)MOE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/ModelMOECode/" class="">
+      (代码)MOE</a>
   
 
           
@@ -2259,7 +2373,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/MoE/" class="">(原理)MoE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/MoE/" class="">
+      (原理)MoE</a>
   
 
           
@@ -2282,9 +2397,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d3ad2ad02a69d9fe3f2c5be5fef9a925" class="toggle"  />
-    <label for="section-d3ad2ad02a69d9fe3f2c5be5fef9a925" class="flex justify-between">
-      <a role="button" class="">Core</a>
+    <input type="checkbox" id="section-ca0a571633f18ecd2b2875cee488e9f0" class="toggle"  />
+    <label for="section-ca0a571633f18ecd2b2875cee488e9f0" class="flex">
+      <a role="button" class="">
+        Core</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2298,7 +2415,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/ScalingLaw/" class="">Scaling Law</a>
+    <a href="/www6vAlgo/docs/LLM/core/ScalingLaw/" class="">
+      Scaling Law</a>
   
 
           
@@ -2316,7 +2434,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/Emergent/" class="">(原理)涌现现象</a>
+    <a href="/www6vAlgo/docs/LLM/core/Emergent/" class="">
+      (原理)涌现现象</a>
   
 
           
@@ -2334,7 +2453,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/Eval/" class="">测评 *</a>
+    <a href="/www6vAlgo/docs/LLM/core/Eval/" class="">
+      测评 *</a>
   
 
           
@@ -2352,9 +2472,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-49880184e06fd9cedeebad822a47bb36" class="toggle"  />
-    <label for="section-49880184e06fd9cedeebad822a47bb36" class="flex justify-between">
-      <a role="button" class="">Token Sampling</a>
+    <input type="checkbox" id="section-bc03b551c754e2fbaac18f9089afe771" class="toggle"  />
+    <label for="section-bc03b551c754e2fbaac18f9089afe771" class="flex">
+      <a role="button" class="">
+        Token Sampling</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2368,7 +2490,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/token-sampling/token-sampling/" class="">(翻译)token sampling</a>
+    <a href="/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/" class="">
+      (翻译)token sampling</a>
   
 
           
@@ -2386,7 +2509,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/token-sampling/temperature/" class="">Token Sampling Methods</a>
+    <a href="/www6vAlgo/docs/LLM/core/token-sampling/temperature/" class="">
+      Token Sampling Methods</a>
   
 
           
@@ -2414,9 +2538,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-dcc7208d3f790b5592723fa605667723" class="toggle"  />
-    <label for="section-dcc7208d3f790b5592723fa605667723" class="flex justify-between">
-      <a role="button" class="">Challenge</a>
+    <input type="checkbox" id="section-889d7e9515d63eeaccca59f54b0c4191" class="toggle"  />
+    <label for="section-889d7e9515d63eeaccca59f54b0c4191" class="flex">
+      <a role="button" class="">
+        Challenge</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2430,7 +2556,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/challenge/Hallucination/" class="">(原理)幻觉问题</a>
+    <a href="/www6vAlgo/docs/LLM/challenge/Hallucination/" class="">
+      (原理)幻觉问题</a>
   
 
           
@@ -2448,7 +2575,650 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/challenge/ImpossibleTriangle/" class="">(原理)不可能三角</a>
+    <a href="/www6vAlgo/docs/LLM/challenge/ImpossibleTriangle/" class="">
+      (原理)不可能三角</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-cdddec56478682cb1273cc2462f1f4a8" class="toggle"  />
+    <label for="section-cdddec56478682cb1273cc2462f1f4a8" class="flex">
+      <a role="button" class="">
+        FineTuning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0a071d50fa66662d1220d81d6cff789d" class="toggle"  />
+    <label for="section-0a071d50fa66662d1220d81d6cff789d" class="flex">
+      <a role="button" class="">
+        Instruct Tuning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Instruct-Tuning/InstructTuning/" class="">
+      (原理)Instruct Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Instruct-Tuning/InstructTuningSurvey/" class="">
+      (Survey)Instruct Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-41d692f3b17a0865bfbd31e88e913d73" class="toggle"  />
+    <label for="section-41d692f3b17a0865bfbd31e88e913d73" class="flex">
+      <a role="button" class="">
+        实践 *</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningBestPractice/" class="">
+      (最佳实践)SFT  &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningWhen/" class="">
+      (原理)Fine-Tuning 时机</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningBert/" class="">
+      Fine Tuning-Bert</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-64ddf81ec31a79139fd81662d4beffce" class="toggle"  />
+    <label for="section-64ddf81ec31a79139fd81662d4beffce" class="flex">
+      <a role="button" class="">
+        PEFT *</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/FineTuning/" class="">
+      (原理)PEFT &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/FineTuningPEFT/" class="">
+      (实战)PEFT 概述</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Soft Prompt</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PromptTuning/" class="">
+      (原理)Prompt Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuning/" class="">
+      P-Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/" class="">
+      (实战)PEFT P-Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PromptTuningPractice/" class="">
+      (实战)PromptTuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Lora</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Lora/PEFTQLora/" class="">
+      (原理|实战) QLoRA *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Lora/PEFTLora/" class="">
+      (实战) Lora &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3fcc5b233e3d0af507d2a10ba44e3255" class="toggle"  />
+    <label for="section-3fcc5b233e3d0af507d2a10ba44e3255" class="flex">
+      <a role="button" class="">
+        Data</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Data Quality</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Quality</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Quality/DataSFTQuality/" class="">
+      (原理)LIMA, LESS</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Diversity</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Diversity/SelfInstruct/" class="">
+      (原理)SELF-INSTRUCT&#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Diversity/DataSelfQA/" class="">
+      (原理|实战)Self-QA *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Complexity</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Complexity/DataWizard/" class="">
+      (原理)Wizard</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Task composition</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Task-composition/DatasetSFT/" class="">
+      (原理)SFT 数据组合 *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DataSFTScaling/" class="">
+      (原理)SFT Scaling</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DataSelection/" class="">
+      (原理)Data Selection</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DatasetSFTList/" class="">
+      (List)SFT数据集</a>
   
 
           
@@ -2471,6 +3241,10 @@ https://github.com/alex-shpak/hugo-book
     
   </ul>
 
+        </li>
+      
+    
+  </ul>
 
 
 
@@ -2492,30 +3266,31 @@ https://github.com/alex-shpak/hugo-book
   <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
 
 
+
+  </div>
+</aside>
  
-      </div>
-    </aside>
 
     <div class="book-page">
-      <header class="book-header">
+      <header class="book-header hidden">
         
   <div class="flex align-center justify-between">
   <label for="menu-control">
-    <img src="/www6vAlgo/svg/menu.svg" class="book-icon" alt="Menu" />
+    <img src="/www6vAlgo/icons/menu.svg" class="book-icon" alt="Menu" />
   </label>
 
   <h3>AREAL partial-rollout</h3>
 
   <label for="toc-control">
     
-    <img src="/www6vAlgo/svg/toc.svg" class="book-icon" alt="Table of Contents" />
+    <img src="/www6vAlgo/icons/toc.svg" class="book-icon" alt="Table of Contents" />
     
   </label>
 </div>
 
 
   
-  <aside class="hidden clearfix">
+  <aside class="hidden">
     
   
 <nav id="TableOfContents">
@@ -2593,14 +3368,8 @@ https://github.com/alex-shpak/hugo-book
 
       
       
-  <article class="markdown book-article"><h1 id="areal-中的-off-policyness-与-partial-rollouts-实现详解">
-  AReaL 中的 Off-policyness 与 Partial Rollouts 实现详解
-  <a class="anchor" href="#areal-%e4%b8%ad%e7%9a%84-off-policyness-%e4%b8%8e-partial-rollouts-%e5%ae%9e%e7%8e%b0%e8%af%a6%e8%a7%a3">#</a>
-</h1>
-<h2 id="概述">
-  概述
-  <a class="anchor" href="#%e6%a6%82%e8%bf%b0">#</a>
-</h2>
+  <article class="markdown book-article"><h1 id="areal-中的-off-policyness-与-partial-rollouts-实现详解">AReaL 中的 Off-policyness 与 Partial Rollouts 实现详解<a class="anchor" href="#areal-%e4%b8%ad%e7%9a%84-off-policyness-%e4%b8%8e-partial-rollouts-%e5%ae%9e%e7%8e%b0%e8%af%a6%e8%a7%a3">#</a></h1>
+<h2 id="概述">概述<a class="anchor" href="#%e6%a6%82%e8%bf%b0">#</a></h2>
 <p>AReaL 框架通过<strong>异步推理和训练分离</strong>的架构，实现了高效的分布式 RL 训练。在这个过程中，核心挑战是如何处理：</p>
 <ol>
 <li><strong>Off-policyness（策略过时性）</strong>：推理引擎使用的模型版本可能落后于训练引擎的版本</li>
@@ -2608,32 +3377,19 @@ https://github.com/alex-shpak/hugo-book
 </ol>
 <p>本文将深入分析 AReaL 如何通过 <code>StalenessManager</code>、版本跟踪机制和 <code>WorkflowExecutor</code> 来管理这些问题。</p>
 <hr>
-<h2 id="1-off-policyness-控制机制">
-  1. Off-policyness 控制机制
-  <a class="anchor" href="#1-off-policyness-%e6%8e%a7%e5%88%b6%e6%9c%ba%e5%88%b6">#</a>
-</h2>
-<h3 id="11-配置参数">
-  1.1 配置参数
-  <a class="anchor" href="#11-%e9%85%8d%e7%bd%ae%e5%8f%82%e6%95%b0">#</a>
-</h3>
+<h2 id="1-off-policyness-控制机制">1. Off-policyness 控制机制<a class="anchor" href="#1-off-policyness-%e6%8e%a7%e5%88%b6%e6%9c%ba%e5%88%b6">#</a></h2>
+<h3 id="11-配置参数">1.1 配置参数<a class="anchor" href="#11-%e9%85%8d%e7%bd%ae%e5%8f%82%e6%95%b0">#</a></h3>
 <p>AReaL 通过 <code>max_head_offpolicyness</code> 参数控制允许的最大版本差：</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-yaml" data-lang="yaml"><span style="display:flex;"><span><span style="color:#f92672">rollout</span>:
-</span></span><span style="display:flex;"><span>  <span style="color:#f92672">max_head_offpolicyness</span>: <span style="color:#ae81ff">4</span>  <span style="color:#75715e"># 允许推理版本最多落后训练版本 4 步</span>
-</span></span></code></pre></div><p><strong>关键配置说明</strong>：</p>
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">max_head_offpolicyness</span>: <span style="color:#ae81ff">4</span>  <span style="color:#75715e"># 允许推理版本最多落后训练版本 4 步</span></span></span></code></pre></div><p><strong>关键配置说明</strong>：</p>
 <ul>
 <li><code>0</code>：同步 RL（推理和训练完全同步，用于调试）</li>
 <li><code>2-8</code>：典型异步范围（根据模型大小和更新频率调整）</li>
 <li>更高值：提高吞吐量，但可能降低训练稳定性</li>
 </ul>
-<h3 id="12-stalenessmanager-核心实现">
-  1.2 StalenessManager 核心实现
-  <a class="anchor" href="#12-stalenessmanager-%e6%a0%b8%e5%bf%83%e5%ae%9e%e7%8e%b0">#</a>
-</h3>
+<h3 id="12-stalenessmanager-核心实现">1.2 StalenessManager 核心实现<a class="anchor" href="#12-stalenessmanager-%e6%a0%b8%e5%bf%83%e5%ae%9e%e7%8e%b0">#</a></h3>
 <p><code>StalenessManager</code> 是控制 off-policyness 的核心组件，位于 <code>areal/core/staleness_manager.py</code>。</p>
-<h4 id="121-容量计算公式">
-  1.2.1 容量计算公式
-  <a class="anchor" href="#121-%e5%ae%b9%e9%87%8f%e8%ae%a1%e7%ae%97%e5%85%ac%e5%bc%8f">#</a>
-</h4>
+<h4 id="121-容量计算公式">1.2.1 容量计算公式<a class="anchor" href="#121-%e5%ae%b9%e9%87%8f%e8%ae%a1%e7%ae%97%e5%85%ac%e5%bc%8f">#</a></h4>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">get_capacity</span>(self) <span style="color:#f92672">-&gt;</span> int:
 </span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;&#34;&#34;计算可用的新 rollout 槽位数量&#34;&#34;&#34;</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">with</span> self<span style="color:#f92672">.</span>lock:
@@ -2651,8 +3407,7 @@ https://github.com/alex-shpak/hugo-book
 </span></span><span style="display:flex;"><span>        
 </span></span><span style="display:flex;"><span>        <span style="color:#75715e"># 返回两者的最小值</span>
 </span></span><span style="display:flex;"><span>        capacity <span style="color:#f92672">=</span> min(concurrency_capacity, staleness_capacity)
-</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">return</span> capacity
-</span></span></code></pre></div><p><strong>容量计算逻辑</strong>：</p>
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">return</span> capacity</span></span></code></pre></div><p><strong>容量计算逻辑</strong>：</p>
 <ol>
 <li>
 <p><strong>并发容量</strong>：<code>max_concurrent_rollouts - running_rollouts</code></p>
@@ -2672,10 +3427,7 @@ https://github.com/alex-shpak/hugo-book
 <p><strong>最终容量</strong>：取两者最小值，确保同时满足两个约束</p>
 </li>
 </ol>
-<h4 id="122-rollout-生命周期跟踪">
-  1.2.2 Rollout 生命周期跟踪
-  <a class="anchor" href="#122-rollout-%e7%94%9f%e5%91%bd%e5%91%a8%e6%9c%9f%e8%b7%9f%e8%b8%aa">#</a>
-</h4>
+<h4 id="122-rollout-生命周期跟踪">1.2.2 Rollout 生命周期跟踪<a class="anchor" href="#122-rollout-%e7%94%9f%e5%91%bd%e5%91%a8%e6%9c%9f%e8%b7%9f%e8%b8%aa">#</a></h4>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">class</span> <span style="color:#a6e22e">StalenessManager</span>:
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">on_rollout_enqueued</span>(self):
 </span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;&#34;&#34;Rollout 任务入队&#34;&#34;&#34;</span>
@@ -2698,62 +3450,32 @@ https://github.com/alex-shpak/hugo-book
 </span></span><span style="display:flex;"><span>        <span style="color:#e6db74">&#34;&#34;&#34;Rollout 完成但被拒绝&#34;&#34;&#34;</span>
 </span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">with</span> self<span style="color:#f92672">.</span>lock:
 </span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>rollout_stat<span style="color:#f92672">.</span>running <span style="color:#f92672">-=</span> <span style="color:#ae81ff">1</span>
-</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>rollout_stat<span style="color:#f92672">.</span>rejected <span style="color:#f92672">+=</span> <span style="color:#ae81ff">1</span>
-</span></span></code></pre></div><p><strong>状态转换图</strong>：</p>
-
-
-<script src="/www6vAlgo/mermaid.min.js"></script>
-
-  <script>mermaid.initialize({
-  "flowchart": {
-    "useMaxWidth":true
-  },
-  "theme": "default"
-}
-)</script>
-
-
-
-
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>rollout_stat<span style="color:#f92672">.</span>rejected <span style="color:#f92672">+=</span> <span style="color:#ae81ff">1</span></span></span></code></pre></div><p><strong>状态转换图</strong>：</p>
 <pre class="mermaid">
 stateDiagram-v2
-    [*] --> Enqueued: 任务提交
-    Enqueued --> Running: 开始执行
-    Running --> Accepted: 完成并通过筛选
-    Running --> Rejected: 完成但被拒绝/失败
-    Accepted --> [*]
-    Rejected --> [*]
-</pre>
-
+    [*] --&gt; Enqueued: 任务提交
+    Enqueued --&gt; Running: 开始执行
+    Running --&gt; Accepted: 完成并通过筛选
+    Running --&gt; Rejected: 完成但被拒绝/失败
+    Accepted --&gt; [*]
+    Rejected --&gt; [*]
+</pre><script src="/www6vAlgo/mermaid.min.js" onload="mermaid.initialize({&#34;flowchart&#34;:{&#34;useMaxWidth&#34;:true},&#34;theme&#34;:&#34;default&#34;})"></script>
 <hr>
-<h2 id="2-partial-rollouts部分轨迹实现">
-  2. Partial Rollouts（部分轨迹）实现
-  <a class="anchor" href="#2-partial-rollouts%e9%83%a8%e5%88%86%e8%bd%a8%e8%bf%b9%e5%ae%9e%e7%8e%b0">#</a>
-</h2>
-<h3 id="21-版本跟踪机制">
-  2.1 版本跟踪机制
-  <a class="anchor" href="#21-%e7%89%88%e6%9c%ac%e8%b7%9f%e8%b8%aa%e6%9c%ba%e5%88%b6">#</a>
-</h3>
+<h2 id="2-partial-rollouts部分轨迹实现">2. Partial Rollouts（部分轨迹）实现<a class="anchor" href="#2-partial-rollouts%e9%83%a8%e5%88%86%e8%bd%a8%e8%bf%b9%e5%ae%9e%e7%8e%b0">#</a></h2>
+<h3 id="21-版本跟踪机制">2.1 版本跟踪机制<a class="anchor" href="#21-%e7%89%88%e6%9c%ac%e8%b7%9f%e8%b8%aa%e6%9c%ba%e5%88%b6">#</a></h3>
 <p>AReaL 通过在生成过程中记录每个 token 的模型版本来支持 partial rollouts。</p>
-<h4 id="211-modelresponse-结构">
-  2.1.1 ModelResponse 结构
-  <a class="anchor" href="#211-modelresponse-%e7%bb%93%e6%9e%84">#</a>
-</h4>
+<h4 id="211-modelresponse-结构">2.1.1 ModelResponse 结构<a class="anchor" href="#211-modelresponse-%e7%bb%93%e6%9e%84">#</a></h4>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#a6e22e">@dataclass</span>
 </span></span><span style="display:flex;"><span><span style="color:#66d9ef">class</span> <span style="color:#a6e22e">ModelResponse</span>:
 </span></span><span style="display:flex;"><span>    input_tokens: list[int] <span style="color:#f92672">=</span> field(default_factory<span style="color:#f92672">=</span>list)
 </span></span><span style="display:flex;"><span>    output_tokens: list[int] <span style="color:#f92672">=</span> field(default_factory<span style="color:#f92672">=</span>list)
 </span></span><span style="display:flex;"><span>    output_logprobs: list[float] <span style="color:#f92672">=</span> field(default_factory<span style="color:#f92672">=</span>list)
 </span></span><span style="display:flex;"><span>    output_versions: list[int] <span style="color:#f92672">=</span> field(default_factory<span style="color:#f92672">=</span>list)  <span style="color:#75715e"># 每个 token 的版本号</span>
-</span></span><span style="display:flex;"><span>    stop_reason: Literal[<span style="color:#e6db74">&#34;length&#34;</span>, <span style="color:#e6db74">&#34;stop&#34;</span>, <span style="color:#e6db74">&#34;tool_calls&#34;</span>, <span style="color:#e6db74">&#34;abort&#34;</span>] <span style="color:#f92672">=</span> <span style="color:#e6db74">&#34;stop&#34;</span>
-</span></span></code></pre></div><p><strong>关键字段</strong>：</p>
+</span></span><span style="display:flex;"><span>    stop_reason: Literal[<span style="color:#e6db74">&#34;length&#34;</span>, <span style="color:#e6db74">&#34;stop&#34;</span>, <span style="color:#e6db74">&#34;tool_calls&#34;</span>, <span style="color:#e6db74">&#34;abort&#34;</span>] <span style="color:#f92672">=</span> <span style="color:#e6db74">&#34;stop&#34;</span></span></span></code></pre></div><p><strong>关键字段</strong>：</p>
 <ul>
 <li><code>output_versions</code>：与 <code>output_tokens</code> 长度相同的列表，记录每个 token 生成时的模型版本</li>
 </ul>
-<h4 id="212-增量生成与版本记录">
-  2.1.2 增量生成与版本记录
-  <a class="anchor" href="#212-%e5%a2%9e%e9%87%8f%e7%94%9f%e6%88%90%e4%b8%8e%e7%89%88%e6%9c%ac%e8%ae%b0%e5%bd%95">#</a>
-</h4>
+<h4 id="212-增量生成与版本记录">2.1.2 增量生成与版本记录<a class="anchor" href="#212-%e5%a2%9e%e9%87%8f%e7%94%9f%e6%88%90%e4%b8%8e%e7%89%88%e6%9c%ac%e8%ae%b0%e5%bd%95">#</a></h4>
 <p>在 <code>RemoteInfEngine.agenerate</code> 中实现增量生成：</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">async</span> <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">agenerate</span>(self, req: ModelRequest) <span style="color:#f92672">-&gt;</span> ModelResponse:
 </span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;&#34;&#34;
@@ -2800,11 +3522,7 @@ stateDiagram-v2
 </span></span><span style="display:flex;"><span>        output_logprobs<span style="color:#f92672">=</span>output_logprobs,
 </span></span><span style="display:flex;"><span>        output_versions<span style="color:#f92672">=</span>output_versions,  <span style="color:#75715e"># 版本信息</span>
 </span></span><span style="display:flex;"><span>        stop_reason<span style="color:#f92672">=</span>stop_reason
-</span></span><span style="display:flex;"><span>    )
-</span></span></code></pre></div><h3 id="22-workflow-中的版本处理">
-  2.2 Workflow 中的版本处理
-  <a class="anchor" href="#22-workflow-%e4%b8%ad%e7%9a%84%e7%89%88%e6%9c%ac%e5%a4%84%e7%90%86">#</a>
-</h3>
+</span></span><span style="display:flex;"><span>    )</span></span></code></pre></div><h3 id="22-workflow-中的版本处理">2.2 Workflow 中的版本处理<a class="anchor" href="#22-workflow-%e4%b8%ad%e7%9a%84%e7%89%88%e6%9c%ac%e5%a4%84%e7%90%86">#</a></h3>
 <p>以 <code>MultiTurnWorkflow</code> 为例，展示如何在多轮对话中累积版本信息：</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">class</span> <span style="color:#a6e22e">MultiTurnWorkflow</span>(RolloutWorkflow):
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">async</span> <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">arun_episode</span>(self, engine: InferenceEngine, data: dict[str, Any]):
@@ -2838,21 +3556,14 @@ stateDiagram-v2
 </span></span><span style="display:flex;"><span>            <span style="color:#e6db74">&#34;versions&#34;</span>: torch<span style="color:#f92672">.</span>tensor(versions, dtype<span style="color:#f92672">=</span>torch<span style="color:#f92672">.</span>int32)<span style="color:#f92672">.</span>unsqueeze(<span style="color:#ae81ff">0</span>),  <span style="color:#75715e"># 版本张量</span>
 </span></span><span style="display:flex;"><span>            <span style="color:#e6db74">&#34;rewards&#34;</span>: torch<span style="color:#f92672">.</span>tensor(reward, dtype<span style="color:#f92672">=</span>torch<span style="color:#f92672">.</span>float32)<span style="color:#f92672">.</span>unsqueeze(<span style="color:#ae81ff">0</span>),
 </span></span><span style="display:flex;"><span>            <span style="color:#e6db74">&#34;attention_mask&#34;</span>: torch<span style="color:#f92672">.</span>ones(len(seq), dtype<span style="color:#f92672">=</span>torch<span style="color:#f92672">.</span>bool)<span style="color:#f92672">.</span>unsqueeze(<span style="color:#ae81ff">0</span>),
-</span></span><span style="display:flex;"><span>        }
-</span></span></code></pre></div><p><strong>版本标记约定</strong>：</p>
+</span></span><span style="display:flex;"><span>        }</span></span></code></pre></div><p><strong>版本标记约定</strong>：</p>
 <ul>
 <li><code>-1</code>：prompt 部分（不需要计算损失）</li>
 <li><code>&gt;= 0</code>：completion 部分的实际模型版本号</li>
 </ul>
 <hr>
-<h2 id="3-异步任务调度与分发">
-  3. 异步任务调度与分发
-  <a class="anchor" href="#3-%e5%bc%82%e6%ad%a5%e4%bb%bb%e5%8a%a1%e8%b0%83%e5%ba%a6%e4%b8%8e%e5%88%86%e5%8f%91">#</a>
-</h2>
-<h3 id="31-batchtaskdispatcher-架构">
-  3.1 BatchTaskDispatcher 架构
-  <a class="anchor" href="#31-batchtaskdispatcher-%e6%9e%b6%e6%9e%84">#</a>
-</h3>
+<h2 id="3-异步任务调度与分发">3. 异步任务调度与分发<a class="anchor" href="#3-%e5%bc%82%e6%ad%a5%e4%bb%bb%e5%8a%a1%e8%b0%83%e5%ba%a6%e4%b8%8e%e5%88%86%e5%8f%91">#</a></h2>
+<h3 id="31-batchtaskdispatcher-架构">3.1 BatchTaskDispatcher 架构<a class="anchor" href="#31-batchtaskdispatcher-%e6%9e%b6%e6%9e%84">#</a></h3>
 <p><code>BatchTaskDispatcher</code> 使用生产者-消费者模式管理异步任务：</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">class</span> <span style="color:#a6e22e">BatchTaskDispatcher</span>[TInput: WithTaskID, TResult]:
 </span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;&#34;&#34;
@@ -2882,11 +3593,7 @@ stateDiagram-v2
 </span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>_input_lock <span style="color:#f92672">=</span> threading<span style="color:#f92672">.</span>Lock()
 </span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>_input_cv <span style="color:#f92672">=</span> threading<span style="color:#f92672">.</span>Condition(self<span style="color:#f92672">.</span>_input_lock)
 </span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>_result_lock <span style="color:#f92672">=</span> threading<span style="color:#f92672">.</span>Lock()
-</span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>_result_cv <span style="color:#f92672">=</span> threading<span style="color:#f92672">.</span>Condition(self<span style="color:#f92672">.</span>_result_lock)
-</span></span></code></pre></div><h3 id="32-生产者线程容量感知的任务提交">
-  3.2 生产者线程：容量感知的任务提交
-  <a class="anchor" href="#32-%e7%94%9f%e4%ba%a7%e8%80%85%e7%ba%bf%e7%a8%8b%e5%ae%b9%e9%87%8f%e6%84%9f%e7%9f%a5%e7%9a%84%e4%bb%bb%e5%8a%a1%e6%8f%90%e4%ba%a4">#</a>
-</h3>
+</span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>_result_cv <span style="color:#f92672">=</span> threading<span style="color:#f92672">.</span>Condition(self<span style="color:#f92672">.</span>_result_lock)</span></span></code></pre></div><h3 id="32-生产者线程容量感知的任务提交">3.2 生产者线程：容量感知的任务提交<a class="anchor" href="#32-%e7%94%9f%e4%ba%a7%e8%80%85%e7%ba%bf%e7%a8%8b%e5%ae%b9%e9%87%8f%e6%84%9f%e7%9f%a5%e7%9a%84%e4%bb%bb%e5%8a%a1%e6%8f%90%e4%ba%a4">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">_commit_loop</span>(self) <span style="color:#f92672">-&gt;</span> <span style="color:#66d9ef">None</span>:
 </span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;&#34;&#34;生产者线程 - 根据容量持续提交任务&#34;&#34;&#34;</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">while</span> <span style="color:#f92672">not</span> self<span style="color:#f92672">.</span>_shutdown_event<span style="color:#f92672">.</span>is_set():
@@ -2926,11 +3633,7 @@ stateDiagram-v2
 </span></span><span style="display:flex;"><span>            ):
 </span></span><span style="display:flex;"><span>                <span style="color:#66d9ef">return</span> self<span style="color:#f92672">.</span>_pending_inputs<span style="color:#f92672">.</span>popleft()
 </span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>_input_cv<span style="color:#f92672">.</span>wait()
-</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span> <span style="color:#66d9ef">None</span>
-</span></span></code></pre></div><h3 id="33-消费者线程结果收集">
-  3.3 消费者线程：结果收集
-  <a class="anchor" href="#33-%e6%b6%88%e8%b4%b9%e8%80%85%e7%ba%bf%e7%a8%8b%e7%bb%93%e6%9e%9c%e6%94%b6%e9%9b%86">#</a>
-</h3>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span> <span style="color:#66d9ef">None</span></span></span></code></pre></div><h3 id="33-消费者线程结果收集">3.3 消费者线程：结果收集<a class="anchor" href="#33-%e6%b6%88%e8%b4%b9%e8%80%85%e7%ba%bf%e7%a8%8b%e7%bb%93%e6%9e%9c%e6%94%b6%e9%9b%86">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">_fetch_loop</span>(self) <span style="color:#f92672">-&gt;</span> <span style="color:#66d9ef">None</span>:
 </span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;&#34;&#34;消费者线程 - 持续从 runner 收集结果&#34;&#34;&#34;</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">while</span> <span style="color:#f92672">not</span> self<span style="color:#f92672">.</span>_shutdown_event<span style="color:#f92672">.</span>is_set():
@@ -2957,18 +3660,9 @@ stateDiagram-v2
 </span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">except</span> <span style="color:#a6e22e">Exception</span> <span style="color:#66d9ef">as</span> e:
 </span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>logger<span style="color:#f92672">.</span>error(<span style="color:#e6db74">&#34;Consumer thread failed&#34;</span>, exc_info<span style="color:#f92672">=</span><span style="color:#66d9ef">True</span>)
 </span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>_set_thread_exception(e)
-</span></span><span style="display:flex;"><span>            <span style="color:#66d9ef">break</span>
-</span></span></code></pre></div><hr>
-<h2 id="4-完整流程图">
-  4. 完整流程图
-  <a class="anchor" href="#4-%e5%ae%8c%e6%95%b4%e6%b5%81%e7%a8%8b%e5%9b%be">#</a>
-</h2>
-<h3 id="41-off-policyness-控制流程">
-  4.1 Off-policyness 控制流程
-  <a class="anchor" href="#41-off-policyness-%e6%8e%a7%e5%88%b6%e6%b5%81%e7%a8%8b">#</a>
-</h3>
-
-
+</span></span><span style="display:flex;"><span>            <span style="color:#66d9ef">break</span></span></span></code></pre></div><hr>
+<h2 id="4-完整流程图">4. 完整流程图<a class="anchor" href="#4-%e5%ae%8c%e6%95%b4%e6%b5%81%e7%a8%8b%e5%9b%be">#</a></h2>
+<h3 id="41-off-policyness-控制流程">4.1 Off-policyness 控制流程<a class="anchor" href="#41-off-policyness-%e6%8e%a7%e5%88%b6%e6%b5%81%e7%a8%8b">#</a></h3>
 <pre class="mermaid"> 
 sequenceDiagram
     participant Main as 主线程
@@ -2979,122 +3673,99 @@ sequenceDiagram
     participant Consumer as 消费者线程
     participant Workflow as RolloutWorkflow
     
-    Main->>Dispatcher: submit_task_input(task)
-    Dispatcher->>SM: on_rollout_enqueued()
+    Main-&gt;&gt;Dispatcher: submit_task_input(task)
+    Dispatcher-&gt;&gt;SM: on_rollout_enqueued()
     Note over SM: enqueued++
-    Dispatcher->>Dispatcher: _pending_inputs.append(task)
+    Dispatcher-&gt;&gt;Dispatcher: _pending_inputs.append(task)
     
-    Producer->>SM: get_capacity()
-    SM-->>Producer: capacity = min(concurrency_cap, staleness_cap)
+    Producer-&gt;&gt;SM: get_capacity()
+    SM--&gt;&gt;Producer: capacity = min(concurrency_cap, staleness_cap)
     
-    alt capacity > 0
-        Producer->>Dispatcher: _pending_inputs.popleft()
-        Producer->>Runner: submit(task_fn)
-        Producer->>SM: on_rollout_submitted()
+    alt capacity &gt; 0
+        Producer-&gt;&gt;Dispatcher: _pending_inputs.popleft()
+        Producer-&gt;&gt;Runner: submit(task_fn)
+        Producer-&gt;&gt;SM: on_rollout_submitted()
         Note over SM: enqueued--, running++
         
-        Runner->>Workflow: arun_episode(engine, data)
+        Runner-&gt;&gt;Workflow: arun_episode(engine, data)
         
         alt 生成中权重更新
-            Workflow->>Workflow: 记录版本 v1
+            Workflow-&gt;&gt;Workflow: 记录版本 v1
             Note over Workflow: 权重更新中断
-            Workflow->>Workflow: 等待并继续
-            Workflow->>Workflow: 记录版本 v2
+            Workflow-&gt;&gt;Workflow: 等待并继续
+            Workflow-&gt;&gt;Workflow: 记录版本 v2
         end
         
-        Workflow-->>Runner: trajectory (with versions)
-        Runner-->>Consumer: result ready
+        Workflow--&gt;&gt;Runner: trajectory (with versions)
+        Runner--&gt;&gt;Consumer: result ready
         
-        Consumer->>Dispatcher: _pending_results[task_id] = result
-        Consumer->>SM: on_rollout_accepted()
+        Consumer-&gt;&gt;Dispatcher: _pending_results[task_id] = result
+        Consumer-&gt;&gt;SM: on_rollout_accepted()
         Note over SM: running--, accepted++
-    else capacity <= 0
-        Producer->>Producer: wait for capacity
+    else capacity &lt;= 0
+        Producer-&gt;&gt;Producer: wait for capacity
     end
     
-    Main->>Dispatcher: wait_results(count)
-    Dispatcher->>Main: [trajectory1, trajectory2, ...]
+    Main-&gt;&gt;Dispatcher: wait_results(count)
+    Dispatcher-&gt;&gt;Main: [trajectory1, trajectory2, ...]
 </pre>
-
-<h3 id="42-partial-rollouts-处理流程">
-  4.2 Partial Rollouts 处理流程
-  <a class="anchor" href="#42-partial-rollouts-%e5%a4%84%e7%90%86%e6%b5%81%e7%a8%8b">#</a>
-</h3>
-
-
+<h3 id="42-partial-rollouts-处理流程">4.2 Partial Rollouts 处理流程<a class="anchor" href="#42-partial-rollouts-%e5%a4%84%e7%90%86%e6%b5%81%e7%a8%8b">#</a></h3>
 <pre class="mermaid"> 
 graph TB
-    Start([开始生成请求]) --> InitVersion[记录初始版本 v0]
-    InitVersion --> GenLoop{继续生成?}
+    Start([开始生成请求]) --&gt; InitVersion[记录初始版本 v0]
+    InitVersion --&gt; GenLoop{继续生成?}
     
-    GenLoop -->|是| SendReq[发送生成请求到推理服务器]
-    SendReq --> CheckStop{检查 stop_reason}
+    GenLoop --&gt;|是| SendReq[发送生成请求到推理服务器]
+    SendReq --&gt; CheckStop{检查 stop_reason}
     
-    CheckStop -->|中断: weight_update| Wait[等待 0.5s<br/>避免资源竞争]
-    Wait --> UpdateVersion[更新版本到 v1]
-    UpdateVersion --> RecordV1[为新 tokens 记录版本 v1]
-    RecordV1 --> UpdatePayload[更新 payload<br/>继续生成]
-    UpdatePayload --> GenLoop
+    CheckStop --&gt;|中断: weight_update| Wait[等待 0.5s&lt;br/&gt;避免资源竞争]
+    Wait --&gt; UpdateVersion[更新版本到 v1]
+    UpdateVersion --&gt; RecordV1[为新 tokens 记录版本 v1]
+    RecordV1 --&gt; UpdatePayload[更新 payload&lt;br/&gt;继续生成]
+    UpdatePayload --&gt; GenLoop
     
-    CheckStop -->|正常| RecordV0[为新 tokens 记录版本 v0]
-    RecordV0 --> CheckComplete{达到长度限制?}
-    CheckComplete -->|否| UpdatePayload
-    CheckComplete -->|是| BuildResp[构建 ModelResponse]
+    CheckStop --&gt;|正常| RecordV0[为新 tokens 记录版本 v0]
+    RecordV0 --&gt; CheckComplete{达到长度限制?}
+    CheckComplete --&gt;|否| UpdatePayload
+    CheckComplete --&gt;|是| BuildResp[构建 ModelResponse]
     
-    GenLoop -->|否: stop 或达到长度| BuildResp
+    GenLoop --&gt;|否: stop 或达到长度| BuildResp
     
-    BuildResp --> ReturnResp[返回包含:<br/>- output_tokens<br/>- output_logprobs<br/>- output_versions]
-    ReturnResp --> End([结束])
+    BuildResp --&gt; ReturnResp[返回包含:&lt;br/&gt;- output_tokens&lt;br/&gt;- output_logprobs&lt;br/&gt;- output_versions]
+    ReturnResp --&gt; End([结束])
     
     style Wait fill:#ffe6e6
     style UpdateVersion fill:#fff4e6
     style RecordV1 fill:#fff4e6
     style RecordV0 fill:#e6f7ff
 </pre>
-
-<h3 id="43-版本信息在轨迹中的流动">
-  4.3 版本信息在轨迹中的流动
-  <a class="anchor" href="#43-%e7%89%88%e6%9c%ac%e4%bf%a1%e6%81%af%e5%9c%a8%e8%bd%a8%e8%bf%b9%e4%b8%ad%e7%9a%84%e6%b5%81%e5%8a%a8">#</a>
-</h3>
-
-
+<h3 id="43-版本信息在轨迹中的流动">4.3 版本信息在轨迹中的流动<a class="anchor" href="#43-%e7%89%88%e6%9c%ac%e4%bf%a1%e6%81%af%e5%9c%a8%e8%bd%a8%e8%bf%b9%e4%b8%ad%e7%9a%84%e6%b5%81%e5%8a%a8">#</a></h3>
 <pre class="mermaid"> 
 graph LR
-    A[推理服务器<br/>版本 v3] -->|agenerate| B[ModelResponse<br/>output_versions: 3,3,3,...]
-    B -->|workflow.arun_episode| C[Trajectory<br/>versions: -1,-1,3,3,3,...]
+    A[推理服务器&lt;br/&gt;版本 v3] --&gt;|agenerate| B[ModelResponse&lt;br/&gt;output_versions: 3,3,3,...]
+    B --&gt;|workflow.arun_episode| C[Trajectory&lt;br/&gt;versions: -1,-1,3,3,3,...]
     
-    D[推理服务器<br/>版本 v4] -->|agenerate<br/>中途更新| E[ModelResponse<br/>output_versions: 4,4,5,5,...]
-    E -->|workflow.arun_episode| F[Trajectory<br/>versions: -1,-1,4,4,5,5,...]
+    D[推理服务器&lt;br/&gt;版本 v4] --&gt;|agenerate&lt;br/&gt;中途更新| E[ModelResponse&lt;br/&gt;output_versions: 4,4,5,5,...]
+    E --&gt;|workflow.arun_episode| F[Trajectory&lt;br/&gt;versions: -1,-1,4,4,5,5,...]
     
-    C --> G[Training Batch<br/>批次聚合]
-    F --> G
+    C --&gt; G[Training Batch&lt;br/&gt;批次聚合]
+    F --&gt; G
     
-    G -->|compute_advantages| H[PPOActor<br/>考虑版本差异]
-    H -->|ppo_update| I[权重更新<br/>新版本 v5]
+    G --&gt;|compute_advantages| H[PPOActor&lt;br/&gt;考虑版本差异]
+    H --&gt;|ppo_update| I[权重更新&lt;br/&gt;新版本 v5]
     
     style A fill:#e1f5ff
     style D fill:#e1f5ff
     style I fill:#ffe6e6
 </pre>
-
 <hr>
-<h2 id="5-decoupled-ppo-目标函数">
-  5. Decoupled PPO 目标函数
-  <a class="anchor" href="#5-decoupled-ppo-%e7%9b%ae%e6%a0%87%e5%87%bd%e6%95%b0">#</a>
-</h2>
+<h2 id="5-decoupled-ppo-目标函数">5. Decoupled PPO 目标函数<a class="anchor" href="#5-decoupled-ppo-%e7%9b%ae%e6%a0%87%e5%87%bd%e6%95%b0">#</a></h2>
 <p>当启用 off-policy 训练时，AReaL 使用 Decoupled PPO 损失函数来处理版本差异。</p>
-<h3 id="51-配置">
-  5.1 配置
-  <a class="anchor" href="#51-%e9%85%8d%e7%bd%ae">#</a>
-</h3>
+<h3 id="51-配置">5.1 配置<a class="anchor" href="#51-%e9%85%8d%e7%bd%ae">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-yaml" data-lang="yaml"><span style="display:flex;"><span><span style="color:#f92672">actor</span>:
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">use_decoupled_loss</span>: <span style="color:#66d9ef">true</span>      <span style="color:#75715e"># 启用 Decoupled PPO</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">recompute_logprobs</span>: <span style="color:#66d9ef">true</span>      <span style="color:#75715e"># 训练时重新计算 logprobs</span>
-</span></span><span style="display:flex;"><span>  <span style="color:#f92672">prox_logp_method</span>: <span style="color:#e6db74">&#34;recompute&#34;</span> <span style="color:#75715e"># 近端策略的计算方法</span>
-</span></span></code></pre></div><h3 id="52-三种-log-probability">
-  5.2 三种 Log-Probability
-  <a class="anchor" href="#52-%e4%b8%89%e7%a7%8d-log-probability">#</a>
-</h3>
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">prox_logp_method</span>: <span style="color:#e6db74">&#34;recompute&#34;</span> <span style="color:#75715e"># 近端策略的计算方法</span></span></span></code></pre></div><h3 id="52-三种-log-probability">5.2 三种 Log-Probability<a class="anchor" href="#52-%e4%b8%89%e7%a7%8d-log-probability">#</a></h3>
 <p>在 Decoupled PPO 中，需要区分三种对数概率：</p>
 <ol>
 <li><strong>π_behave（行为策略）</strong>：rollout 时记录的 logprobs（从推理服务器）</li>
@@ -3119,11 +3790,7 @@ graph LR
 </span></span><span style="display:flex;"><span>                <span style="color:#e6db74">&#34;metrics&#34;</span>: <span style="color:#e6db74">&#34;RECOMPUTED + APPROXIMATION METRICS (for evaluation)&#34;</span>,
 </span></span><span style="display:flex;"><span>            }
 </span></span><span style="display:flex;"><span>            logger<span style="color:#f92672">.</span>info(<span style="color:#e6db74">f</span><span style="color:#e6db74">&#34;  Proximal policy (π_prox): </span><span style="color:#e6db74">{</span>method_descriptions[config<span style="color:#f92672">.</span>prox_logp_method]<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>)
-</span></span><span style="display:flex;"><span>            logger<span style="color:#f92672">.</span>info(<span style="color:#e6db74">&#34;  log_p_theta (π_θ): TRAINING FORWARD PASS (current policy)&#34;</span>)
-</span></span></code></pre></div><h3 id="53-decoupled-损失计算">
-  5.3 Decoupled 损失计算
-  <a class="anchor" href="#53-decoupled-%e6%8d%9f%e5%a4%b1%e8%ae%a1%e7%ae%97">#</a>
-</h3>
+</span></span><span style="display:flex;"><span>            logger<span style="color:#f92672">.</span>info(<span style="color:#e6db74">&#34;  log_p_theta (π_θ): TRAINING FORWARD PASS (current policy)&#34;</span>)</span></span></code></pre></div><h3 id="53-decoupled-损失计算">5.3 Decoupled 损失计算<a class="anchor" href="#53-decoupled-%e6%8d%9f%e5%a4%b1%e8%ae%a1%e7%ae%97">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">ppo_actor_loss_fn</span>(<span style="color:#f92672">...</span>):
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> use_decoupled_loss:
 </span></span><span style="display:flex;"><span>        <span style="color:#75715e"># 计算行为策略的重要性权重</span>
@@ -3145,149 +3812,133 @@ graph LR
 </span></span><span style="display:flex;"><span>        
 </span></span><span style="display:flex;"><span>        surr1 <span style="color:#f92672">=</span> ratio <span style="color:#f92672">*</span> advantages
 </span></span><span style="display:flex;"><span>        surr2 <span style="color:#f92672">=</span> torch<span style="color:#f92672">.</span>clamp(ratio, <span style="color:#ae81ff">1.0</span> <span style="color:#f92672">-</span> eps_clip, <span style="color:#ae81ff">1.0</span> <span style="color:#f92672">+</span> eps_clip) <span style="color:#f92672">*</span> advantages
-</span></span><span style="display:flex;"><span>        policy_loss <span style="color:#f92672">=</span> <span style="color:#f92672">-</span>torch<span style="color:#f92672">.</span>min(surr1, surr2)
-</span></span></code></pre></div><hr>
-<h2 id="6-系统整体流程图">
-  6. 系统整体流程图
-  <a class="anchor" href="#6-%e7%b3%bb%e7%bb%9f%e6%95%b4%e4%bd%93%e6%b5%81%e7%a8%8b%e5%9b%be">#</a>
-</h2>
+</span></span><span style="display:flex;"><span>        policy_loss <span style="color:#f92672">=</span> <span style="color:#f92672">-</span>torch<span style="color:#f92672">.</span>min(surr1, surr2)</span></span></code></pre></div><hr>
+<h2 id="6-系统整体流程图">6. 系统整体流程图<a class="anchor" href="#6-%e7%b3%bb%e7%bb%9f%e6%95%b4%e4%bd%93%e6%b5%81%e7%a8%8b%e5%9b%be">#</a></h2>
 <p>有语法错误
-
-
 <pre class="mermaid">   
 graph TB
-    subgraph "1. 初始化阶段"
+    subgraph &#34;1. 初始化阶段&#34;
         Init[初始化推理引擎和训练引擎]
-        Init --> LaunchServer[启动推理服务器<br/>SGLang/vLLM]
-        LaunchServer --> CreateSM[创建 StalenessManager<br/>max_staleness=4]
-        CreateSM --> CreateDispatcher[创建 BatchTaskDispatcher]
-        CreateDispatcher --> StartThreads[启动生产者/消费者线程]
+        Init --&gt; LaunchServer[启动推理服务器&lt;br/&gt;SGLang/vLLM]
+        LaunchServer --&gt; CreateSM[创建 StalenessManager&lt;br/&gt;max_staleness=4]
+        CreateSM --&gt; CreateDispatcher[创建 BatchTaskDispatcher]
+        CreateDispatcher --&gt; StartThreads[启动生产者/消费者线程]
     end
     
-    subgraph "2. 训练循环"
+    subgraph &#34;2. 训练循环&#34;
         TrainStep[训练步骤 step]
-        TrainStep --> PrepareBatch[actor.prepare_batch<br/>收集 rollout 数据]
+        TrainStep --&gt; PrepareBatch[actor.prepare_batch&lt;br/&gt;收集 rollout 数据]
         
-        PrepareBatch --> CheckCapacity{检查容量}
-        CheckCapacity -->|capacity > 0| SubmitTask[提交 rollout 任务]
-        CheckCapacity -->|capacity <= 0| WaitCapacity[等待容量释放]
-        WaitCapacity --> CheckCapacity
+        PrepareBatch --&gt; CheckCapacity{检查容量}
+        CheckCapacity --&gt;|capacity &gt; 0| SubmitTask[提交 rollout 任务]
+        CheckCapacity --&gt;|capacity &lt;= 0| WaitCapacity[等待容量释放]
+        WaitCapacity --&gt; CheckCapacity
         
-        SubmitTask --> RunWorkflow[执行 workflow.arun_episode]
-        RunWorkflow --> GenTokens[生成 tokens<br/>记录版本信息]
+        SubmitTask --&gt; RunWorkflow[执行 workflow.arun_episode]
+        RunWorkflow --&gt; GenTokens[生成 tokens&lt;br/&gt;记录版本信息]
         
-        GenTokens --> CheckUpdate{权重更新中断?}
-        CheckUpdate -->|是| WaitUpdate[等待更新完成<br/>继续生成]
-        WaitUpdate --> GenTokens
-        CheckUpdate -->|否| CompleteGen[完成生成]
+        GenTokens --&gt; CheckUpdate{权重更新中断?}
+        CheckUpdate --&gt;|是| WaitUpdate[等待更新完成&lt;br/&gt;继续生成]
+        WaitUpdate --&gt; GenTokens
+        CheckUpdate --&gt;|否| CompleteGen[完成生成]
         
-        CompleteGen --> BuildTraj[构建轨迹<br/>包含版本张量]
-        BuildTraj --> AcceptReject{通过筛选?}
-        AcceptReject -->|是| CollectBatch[收集到批次]
-        AcceptReject -->|否| DiscardTraj[丢弃轨迹]
+        CompleteGen --&gt; BuildTraj[构建轨迹&lt;br/&gt;包含版本张量]
+        BuildTraj --&gt; AcceptReject{通过筛选?}
+        AcceptReject --&gt;|是| CollectBatch[收集到批次]
+        AcceptReject --&gt;|否| DiscardTraj[丢弃轨迹]
         
-        CollectBatch --> BatchReady{批次就绪?}
-        BatchReady -->|否| CheckCapacity
-        BatchReady -->|是| ComputeAdv[计算 Advantages]
+        CollectBatch --&gt; BatchReady{批次就绪?}
+        BatchReady --&gt;|否| CheckCapacity
+        BatchReady --&gt;|是| ComputeAdv[计算 Advantages]
         
-        ComputeAdv --> PPOUpdate[PPO 更新<br/>Decoupled Loss]
-        PPOUpdate --> UpdateLR[更新学习率]
-        UpdateLR --> SyncWeights[同步权重到推理服务器]
-        SyncWeights --> IncVersion[增加版本号<br/>version++]
-        IncVersion --> NextStep[下一步]
-        NextStep --> TrainStep
+        ComputeAdv --&gt; PPOUpdate[PPO 更新&lt;br/&gt;Decoupled Loss]
+        PPOUpdate --&gt; UpdateLR[更新学习率]
+        UpdateLR --&gt; SyncWeights[同步权重到推理服务器]
+        SyncWeights --&gt; IncVersion[增加版本号&lt;br/&gt;version++]
+        IncVersion --&gt; NextStep[下一步]
+        NextStep --&gt; TrainStep
     end
     
-    subgraph "3. 并发控制"
+    subgraph &#34;3. 并发控制&#34;
         SM[StalenessManager]
-        SM --> CalcCap[计算容量<br/>min(concurrency, staleness)]
-        CalcCap --> TrackState[跟踪 rollout 状态<br/>enqueued/running/accepted]
+        SM --&gt; CalcCap[计算容量&lt;br/&gt;min(concurrency, staleness)]
+        CalcCap --&gt; TrackState[跟踪 rollout 状态&lt;br/&gt;enqueued/running/accepted]
     end
     
-    StartThreads --> TrainStep
-    PrepareBatch -.调用.-> SM
-    IncVersion -.更新.-> SM
+    StartThreads --&gt; TrainStep
+    PrepareBatch -.调用.-&gt; SM
+    IncVersion -.更新.-&gt; SM
     
     style CheckUpdate fill:#ffe6e6
     style WaitUpdate fill:#ffe6e6
     style GenTokens fill:#e6f7ff
     style SyncWeights fill:#fff4e6
     style IncVersion fill:#fff4e6
-</pre>
-</p>
+</pre></p>
 <p>cursor 修复的
-
-
 <pre class="mermaid"> 
 graph TB
-    subgraph "1. 初始化阶段"
-        Init["初始化推理引擎和训练引擎"]
-        Init --> LaunchServer["启动推理服务器<br/>SGLang/vLLM"]
-        LaunchServer --> CreateSM["创建 StalenessManager<br/>max_staleness=4"]
-        CreateSM --> CreateDispatcher["创建 BatchTaskDispatcher"]
-        CreateDispatcher --> StartThreads["启动生产者/消费者线程"]
+    subgraph &#34;1. 初始化阶段&#34;
+        Init[&#34;初始化推理引擎和训练引擎&#34;]
+        Init --&gt; LaunchServer[&#34;启动推理服务器&lt;br/&gt;SGLang/vLLM&#34;]
+        LaunchServer --&gt; CreateSM[&#34;创建 StalenessManager&lt;br/&gt;max_staleness=4&#34;]
+        CreateSM --&gt; CreateDispatcher[&#34;创建 BatchTaskDispatcher&#34;]
+        CreateDispatcher --&gt; StartThreads[&#34;启动生产者/消费者线程&#34;]
     end
     
-    subgraph "2. 训练循环"
-        TrainStep["训练步骤 step"]
-        TrainStep --> PrepareBatch["actor.prepare_batch<br/>收集 rollout 数据"]
+    subgraph &#34;2. 训练循环&#34;
+        TrainStep[&#34;训练步骤 step&#34;]
+        TrainStep --&gt; PrepareBatch[&#34;actor.prepare_batch&lt;br/&gt;收集 rollout 数据&#34;]
         
-        PrepareBatch --> CheckCapacity{"检查容量"}
-        CheckCapacity -->|"capacity > 0"| SubmitTask["提交 rollout 任务"]
-        CheckCapacity -->|"capacity <= 0"| WaitCapacity["等待容量释放"]
-        WaitCapacity --> CheckCapacity
+        PrepareBatch --&gt; CheckCapacity{&#34;检查容量&#34;}
+        CheckCapacity --&gt;|&#34;capacity &gt; 0&#34;| SubmitTask[&#34;提交 rollout 任务&#34;]
+        CheckCapacity --&gt;|&#34;capacity &lt;= 0&#34;| WaitCapacity[&#34;等待容量释放&#34;]
+        WaitCapacity --&gt; CheckCapacity
         
-        SubmitTask --> RunWorkflow["执行 workflow.arun_episode"]
-        RunWorkflow --> GenTokens["生成 tokens<br/>记录版本信息"]
+        SubmitTask --&gt; RunWorkflow[&#34;执行 workflow.arun_episode&#34;]
+        RunWorkflow --&gt; GenTokens[&#34;生成 tokens&lt;br/&gt;记录版本信息&#34;]
         
-        GenTokens --> CheckUpdate{"权重更新中断?"}
-        CheckUpdate -->|"是"| WaitUpdate["等待更新完成<br/>继续生成"]
-        WaitUpdate --> GenTokens
-        CheckUpdate -->|"否"| CompleteGen["完成生成"]
+        GenTokens --&gt; CheckUpdate{&#34;权重更新中断?&#34;}
+        CheckUpdate --&gt;|&#34;是&#34;| WaitUpdate[&#34;等待更新完成&lt;br/&gt;继续生成&#34;]
+        WaitUpdate --&gt; GenTokens
+        CheckUpdate --&gt;|&#34;否&#34;| CompleteGen[&#34;完成生成&#34;]
         
-        CompleteGen --> BuildTraj["构建轨迹<br/>包含版本张量"]
-        BuildTraj --> AcceptReject{"通过筛选?"}
-        AcceptReject -->|"是"| CollectBatch["收集到批次"]
-        AcceptReject -->|"否"| DiscardTraj["丢弃轨迹"]
+        CompleteGen --&gt; BuildTraj[&#34;构建轨迹&lt;br/&gt;包含版本张量&#34;]
+        BuildTraj --&gt; AcceptReject{&#34;通过筛选?&#34;}
+        AcceptReject --&gt;|&#34;是&#34;| CollectBatch[&#34;收集到批次&#34;]
+        AcceptReject --&gt;|&#34;否&#34;| DiscardTraj[&#34;丢弃轨迹&#34;]
         
-        CollectBatch --> BatchReady{"批次就绪?"}
-        BatchReady -->|"否"| CheckCapacity
-        BatchReady -->|"是"| ComputeAdv["计算 Advantages"]
+        CollectBatch --&gt; BatchReady{&#34;批次就绪?&#34;}
+        BatchReady --&gt;|&#34;否&#34;| CheckCapacity
+        BatchReady --&gt;|&#34;是&#34;| ComputeAdv[&#34;计算 Advantages&#34;]
         
-        ComputeAdv --> PPOUpdate["PPO 更新<br/>Decoupled Loss"]
-        PPOUpdate --> UpdateLR["更新学习率"]
-        UpdateLR --> SyncWeights["同步权重到推理服务器"]
-        SyncWeights --> IncVersion["增加版本号<br/>version++"]
-        IncVersion --> NextStep["下一步"]
-        NextStep --> TrainStep
+        ComputeAdv --&gt; PPOUpdate[&#34;PPO 更新&lt;br/&gt;Decoupled Loss&#34;]
+        PPOUpdate --&gt; UpdateLR[&#34;更新学习率&#34;]
+        UpdateLR --&gt; SyncWeights[&#34;同步权重到推理服务器&#34;]
+        SyncWeights --&gt; IncVersion[&#34;增加版本号&lt;br/&gt;version++&#34;]
+        IncVersion --&gt; NextStep[&#34;下一步&#34;]
+        NextStep --&gt; TrainStep
     end
     
-    subgraph "3. 并发控制"
-        SM["StalenessManager"]
-        SM --> CalcCap["计算容量<br/>min(concurrency, staleness)"]
-        CalcCap --> TrackState["跟踪 rollout 状态<br/>enqueued/running/accepted"]
+    subgraph &#34;3. 并发控制&#34;
+        SM[&#34;StalenessManager&#34;]
+        SM --&gt; CalcCap[&#34;计算容量&lt;br/&gt;min(concurrency, staleness)&#34;]
+        CalcCap --&gt; TrackState[&#34;跟踪 rollout 状态&lt;br/&gt;enqueued/running/accepted&#34;]
     end
     
-    StartThreads --> TrainStep
-    PrepareBatch -.调用.-> SM
-    IncVersion -.更新.-> SM
+    StartThreads --&gt; TrainStep
+    PrepareBatch -.调用.-&gt; SM
+    IncVersion -.更新.-&gt; SM
     
     style CheckUpdate fill:#ffe6e6
     style WaitUpdate fill:#ffe6e6
     style GenTokens fill:#e6f7ff
     style SyncWeights fill:#fff4e6
     style IncVersion fill:#fff4e6
-</pre>
-</p>
+</pre></p>
 <hr>
-<h2 id="7-关键设计要点总结">
-  7. 关键设计要点总结
-  <a class="anchor" href="#7-%e5%85%b3%e9%94%ae%e8%ae%be%e8%ae%a1%e8%a6%81%e7%82%b9%e6%80%bb%e7%bb%93">#</a>
-</h2>
-<h3 id="71-off-policyness-控制">
-  7.1 Off-policyness 控制
-  <a class="anchor" href="#71-off-policyness-%e6%8e%a7%e5%88%b6">#</a>
-</h3>
+<h2 id="7-关键设计要点总结">7. 关键设计要点总结<a class="anchor" href="#7-%e5%85%b3%e9%94%ae%e8%ae%be%e8%ae%a1%e8%a6%81%e7%82%b9%e6%80%bb%e7%bb%93">#</a></h2>
+<h3 id="71-off-policyness-控制">7.1 Off-policyness 控制<a class="anchor" href="#71-off-policyness-%e6%8e%a7%e5%88%b6">#</a></h3>
 <ol>
 <li>
 <p><strong>双重容量限制</strong>：</p>
@@ -3311,10 +3962,7 @@ graph TB
 </ul>
 </li>
 </ol>
-<h3 id="72-partial-rollouts-支持">
-  7.2 Partial Rollouts 支持
-  <a class="anchor" href="#72-partial-rollouts-%e6%94%af%e6%8c%81">#</a>
-</h3>
+<h3 id="72-partial-rollouts-支持">7.2 Partial Rollouts 支持<a class="anchor" href="#72-partial-rollouts-%e6%94%af%e6%8c%81">#</a></h3>
 <ol>
 <li>
 <p><strong>增量生成</strong>：</p>
@@ -3338,10 +3986,7 @@ graph TB
 </ul>
 </li>
 </ol>
-<h3 id="73-异步架构优势">
-  7.3 异步架构优势
-  <a class="anchor" href="#73-%e5%bc%82%e6%ad%a5%e6%9e%b6%e6%9e%84%e4%bc%98%e5%8a%bf">#</a>
-</h3>
+<h3 id="73-异步架构优势">7.3 异步架构优势<a class="anchor" href="#73-%e5%bc%82%e6%ad%a5%e6%9e%b6%e6%9e%84%e4%bc%98%e5%8a%bf">#</a></h3>
 <ol>
 <li>
 <p><strong>高吞吐量</strong>：</p>
@@ -3366,25 +4011,15 @@ graph TB
 </li>
 </ol>
 <hr>
-<h2 id="8-配置建议">
-  8. 配置建议
-  <a class="anchor" href="#8-%e9%85%8d%e7%bd%ae%e5%bb%ba%e8%ae%ae">#</a>
-</h2>
-<h3 id="81-调试场景">
-  8.1 调试场景
-  <a class="anchor" href="#81-%e8%b0%83%e8%af%95%e5%9c%ba%e6%99%af">#</a>
-</h3>
+<h2 id="8-配置建议">8. 配置建议<a class="anchor" href="#8-%e9%85%8d%e7%bd%ae%e5%bb%ba%e8%ae%ae">#</a></h2>
+<h3 id="81-调试场景">8.1 调试场景<a class="anchor" href="#81-%e8%b0%83%e8%af%95%e5%9c%ba%e6%99%af">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-yaml" data-lang="yaml"><span style="display:flex;"><span><span style="color:#f92672">rollout</span>:
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">max_head_offpolicyness</span>: <span style="color:#ae81ff">0</span>  <span style="color:#75715e"># 完全同步，便于调试</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">max_concurrent_rollouts</span>: <span style="color:#ae81ff">1</span>
 </span></span><span style="display:flex;"><span>  
 </span></span><span style="display:flex;"><span><span style="color:#f92672">actor</span>:
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">use_decoupled_loss</span>: <span style="color:#66d9ef">false</span>
-</span></span><span style="display:flex;"><span>  <span style="color:#f92672">recompute_logprob</span>: <span style="color:#66d9ef">true</span>
-</span></span></code></pre></div><h3 id="82-高吞吐量场景">
-  8.2 高吞吐量场景
-  <a class="anchor" href="#82-%e9%ab%98%e5%90%9e%e5%90%90%e9%87%8f%e5%9c%ba%e6%99%af">#</a>
-</h3>
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">recompute_logprob</span>: <span style="color:#66d9ef">true</span></span></span></code></pre></div><h3 id="82-高吞吐量场景">8.2 高吞吐量场景<a class="anchor" href="#82-%e9%ab%98%e5%90%9e%e5%90%90%e9%87%8f%e5%9c%ba%e6%99%af">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-yaml" data-lang="yaml"><span style="display:flex;"><span><span style="color:#f92672">rollout</span>:
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">max_head_offpolicyness</span>: <span style="color:#ae81ff">6</span>   <span style="color:#75715e"># 允许更多异步</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">max_concurrent_rollouts</span>: <span style="color:#ae81ff">128</span>
@@ -3393,11 +4028,7 @@ graph TB
 </span></span><span style="display:flex;"><span><span style="color:#f92672">actor</span>:
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">use_decoupled_loss</span>: <span style="color:#66d9ef">true</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">recompute_logprob</span>: <span style="color:#66d9ef">true</span>
-</span></span><span style="display:flex;"><span>  <span style="color:#f92672">prox_logp_method</span>: <span style="color:#e6db74">&#34;loglinear&#34;</span>  <span style="color:#75715e"># 使用近似避免额外前向传播</span>
-</span></span></code></pre></div><h3 id="83-稳定性优先场景">
-  8.3 稳定性优先场景
-  <a class="anchor" href="#83-%e7%a8%b3%e5%ae%9a%e6%80%a7%e4%bc%98%e5%85%88%e5%9c%ba%e6%99%af">#</a>
-</h3>
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">prox_logp_method</span>: <span style="color:#e6db74">&#34;loglinear&#34;</span>  <span style="color:#75715e"># 使用近似避免额外前向传播</span></span></span></code></pre></div><h3 id="83-稳定性优先场景">8.3 稳定性优先场景<a class="anchor" href="#83-%e7%a8%b3%e5%ae%9a%e6%80%a7%e4%bc%98%e5%85%88%e5%9c%ba%e6%99%af">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-yaml" data-lang="yaml"><span style="display:flex;"><span><span style="color:#f92672">rollout</span>:
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">max_head_offpolicyness</span>: <span style="color:#ae81ff">2</span>   <span style="color:#75715e"># 较小的异步度</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">max_concurrent_rollouts</span>: <span style="color:#ae81ff">32</span>
@@ -3405,12 +4036,8 @@ graph TB
 </span></span><span style="display:flex;"><span><span style="color:#f92672">actor</span>:
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">use_decoupled_loss</span>: <span style="color:#66d9ef">true</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#f92672">recompute_logprob</span>: <span style="color:#66d9ef">true</span>
-</span></span><span style="display:flex;"><span>  <span style="color:#f92672">prox_logp_method</span>: <span style="color:#e6db74">&#34;recompute&#34;</span>  <span style="color:#75715e"># 精确计算近端策略</span>
-</span></span></code></pre></div><hr>
-<h2 id="9-参考资料">
-  9. 参考资料
-  <a class="anchor" href="#9-%e5%8f%82%e8%80%83%e8%b5%84%e6%96%99">#</a>
-</h2>
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">prox_logp_method</span>: <span style="color:#e6db74">&#34;recompute&#34;</span>  <span style="color:#75715e"># 精确计算近端策略</span></span></span></code></pre></div><hr>
+<h2 id="9-参考资料">9. 参考资料<a class="anchor" href="#9-%e5%8f%82%e8%80%83%e8%b5%84%e6%96%99">#</a></h2>
 <ul>
 <li>
 <p><strong>代码位置</strong>：</p>
@@ -3431,14 +4058,8 @@ graph TB
 </li>
 </ul>
 <hr>
-<h2 id="附录代码示例">
-  附录：代码示例
-  <a class="anchor" href="#%e9%99%84%e5%bd%95%e4%bb%a3%e7%a0%81%e7%a4%ba%e4%be%8b">#</a>
-</h2>
-<h3 id="a1-完整的训练循环示例">
-  A.1 完整的训练循环示例
-  <a class="anchor" href="#a1-%e5%ae%8c%e6%95%b4%e7%9a%84%e8%ae%ad%e7%bb%83%e5%be%aa%e7%8e%af%e7%a4%ba%e4%be%8b">#</a>
-</h3>
+<h2 id="附录代码示例">附录：代码示例<a class="anchor" href="#%e9%99%84%e5%bd%95%e4%bb%a3%e7%a0%81%e7%a4%ba%e4%be%8b">#</a></h2>
+<h3 id="a1-完整的训练循环示例">A.1 完整的训练循环示例<a class="anchor" href="#a1-%e5%ae%8c%e6%95%b4%e7%9a%84%e8%ae%ad%e7%bb%83%e5%be%aa%e7%8e%af%e7%a4%ba%e4%be%8b">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e"># 初始化</span>
 </span></span><span style="display:flex;"><span>rollout <span style="color:#f92672">=</span> RemoteSGLangEngine(config<span style="color:#f92672">.</span>rollout)
 </span></span><span style="display:flex;"><span>rollout<span style="color:#f92672">.</span>initialize(train_data_parallel_size<span style="color:#f92672">=</span>parallel_strategy<span style="color:#f92672">.</span>dp_size)
@@ -3485,11 +4106,7 @@ graph TB
 </span></span><span style="display:flex;"><span>    <span style="color:#75715e"># 7. 日志和评估</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> global_step <span style="color:#f92672">%</span> eval_interval <span style="color:#f92672">==</span> <span style="color:#ae81ff">0</span>:
 </span></span><span style="display:flex;"><span>        evaluator<span style="color:#f92672">.</span>evaluate(actor, valid_dataloader, global_step)
-</span></span><span style="display:flex;"><span>    saver<span style="color:#f92672">.</span>save(actor, global_step)
-</span></span></code></pre></div><h3 id="a2-自定义-workflow-示例">
-  A.2 自定义 Workflow 示例
-  <a class="anchor" href="#a2-%e8%87%aa%e5%ae%9a%e4%b9%89-workflow-%e7%a4%ba%e4%be%8b">#</a>
-</h3>
+</span></span><span style="display:flex;"><span>    saver<span style="color:#f92672">.</span>save(actor, global_step)</span></span></code></pre></div><h3 id="a2-自定义-workflow-示例">A.2 自定义 Workflow 示例<a class="anchor" href="#a2-%e8%87%aa%e5%ae%9a%e4%b9%89-workflow-%e7%a4%ba%e4%be%8b">#</a></h3>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#66d9ef">class</span> <span style="color:#a6e22e">CustomWorkflow</span>(RolloutWorkflow):
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">async</span> <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">arun_episode</span>(self, engine: InferenceEngine, data: dict[str, Any]):
 </span></span><span style="display:flex;"><span>        <span style="color:#75715e"># 准备输入</span>
@@ -3524,11 +4141,7 @@ graph TB
 </span></span><span style="display:flex;"><span>            <span style="color:#e6db74">&#34;versions&#34;</span>: torch<span style="color:#f92672">.</span>tensor(versions, dtype<span style="color:#f92672">=</span>torch<span style="color:#f92672">.</span>int32)<span style="color:#f92672">.</span>unsqueeze(<span style="color:#ae81ff">0</span>),
 </span></span><span style="display:flex;"><span>            <span style="color:#e6db74">&#34;rewards&#34;</span>: torch<span style="color:#f92672">.</span>tensor(reward, dtype<span style="color:#f92672">=</span>torch<span style="color:#f92672">.</span>float32)<span style="color:#f92672">.</span>unsqueeze(<span style="color:#ae81ff">0</span>),
 </span></span><span style="display:flex;"><span>            <span style="color:#e6db74">&#34;attention_mask&#34;</span>: torch<span style="color:#f92672">.</span>ones(len(seq), dtype<span style="color:#f92672">=</span>torch<span style="color:#f92672">.</span>bool)<span style="color:#f92672">.</span>unsqueeze(<span style="color:#ae81ff">0</span>),
-</span></span><span style="display:flex;"><span>        }
-</span></span></code></pre></div><h1 id="参考">
-  参考
-  <a class="anchor" href="#%e5%8f%82%e8%80%83">#</a>
-</h1>
+</span></span><span style="display:flex;"><span>        }</span></span></code></pre></div><h1 id="参考">参考<a class="anchor" href="#%e5%8f%82%e8%80%83">#</a></h1>
 <p>AREAL v0.5.3</p>
 </article>
  
@@ -3538,36 +4151,72 @@ graph TB
         
   <div class="flex flex-wrap justify-between">
 
+<div>
 
+</div>
 
+<div>
 
+</div>
 
 </div>
 
 
 
-  <script>(function(){function e(e){const t=window.getSelection(),n=document.createRange();n.selectNodeContents(e),t.removeAllRanges(),t.addRange(n)}document.querySelectorAll("pre code").forEach(t=>{t.addEventListener("click",function(){if(window.getSelection().toString())return;e(t.parentElement),navigator.clipboard&&navigator.clipboard.writeText(t.parentElement.textContent)})})})()</script>
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL/" class="flex align-center">
+        <img src="/www6vAlgo/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>(原理|实践)AREAL</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO/" class="flex align-center">
+        <span>(原理)PPO</span>
+        <img src="/www6vAlgo/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
 
 
  
         
-      </footer>
-
-      
   
   <div class="book-comments">
 
 </div>
   
  
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
 
       <label for="menu-control" class="hidden book-menu-overlay"></label>
     </div>
 
     
-    <aside class="book-toc">
-      <div class="book-toc-content">
-        
+  
+  <aside class="book-toc">
+    <div class="book-toc-content">
+      
   
 <nav id="TableOfContents">
   <ul>
@@ -3636,15 +4285,24 @@ graph TB
 </nav>
 
 
+
+    </div>
+  </aside>
+  
  
-      </div>
-    </aside>
-    
   </main>
 
   
 </body>
 </html>
+
+
+
+
+
+
+
+
 
 
 

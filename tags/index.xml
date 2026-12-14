@@ -2,87 +2,164 @@
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>Tags on LLM 算法</title>
-    <link>https://www6v.github.io/www6vAlgo/tags/</link>
+    <link>http://localhost:41769/www6vAlgo/tags/</link>
     <description>Recent content in Tags on LLM 算法</description>
     <generator>Hugo</generator>
     <language>en</language>
     <lastBuildDate>Mon, 22 Jul 2024 16:14:51 +0000</lastBuildDate>
-    <atom:link href="https://www6v.github.io/www6vAlgo/tags/index.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="http://localhost:41769/www6vAlgo/tags/index.xml" rel="self" type="application/rss+xml" />
     <item>
       <title>RL</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/RL/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/RL/</link>
       <pubDate>Mon, 22 Jul 2024 16:14:51 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/RL/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/RL/</guid>
       <description></description>
     </item>
     <item>
       <title>TTS</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/TTS/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/TTS/</link>
       <pubDate>Sun, 21 Jul 2024 12:39:48 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/TTS/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/TTS/</guid>
       <description></description>
     </item>
     <item>
       <title>Reasoning</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/reasoning/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/reasoning/</link>
       <pubDate>Thu, 04 Apr 2024 22:33:18 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/reasoning/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/reasoning/</guid>
       <description></description>
     </item>
     <item>
       <title>Model</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/model/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/model/</link>
       <pubDate>Thu, 04 Apr 2024 22:03:52 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/model/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/model/</guid>
       <description></description>
     </item>
     <item>
       <title>DeepLearning</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/DeepLearning/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/deepLearning/</link>
       <pubDate>Thu, 04 Apr 2024 17:28:27 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/DeepLearning/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/deepLearning/</guid>
       <description></description>
     </item>
     <item>
       <title>Deepresearch</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/Deepresearch/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/Deepresearch/</link>
       <pubDate>Tue, 26 Mar 2024 12:13:50 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/Deepresearch/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/Deepresearch/</guid>
       <description></description>
     </item>
     <item>
       <title>DeepSeek</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/DeepSeek/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/DeepSeek/</link>
       <pubDate>Wed, 28 Feb 2024 01:29:48 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/DeepSeek/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/DeepSeek/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>PEFT</title>
+      <link>http://localhost:41769/www6vAlgo/tags/PEFT/</link>
+      <pubDate>Sun, 28 Jan 2024 19:04:02 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/PEFT/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Fine-Tuning</title>
+      <link>http://localhost:41769/www6vAlgo/tags/Fine-Tuning/</link>
+      <pubDate>Fri, 26 Jan 2024 12:06:45 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/Fine-Tuning/</guid>
       <description></description>
     </item>
     <item>
       <title>ML</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/ML/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/ML/</link>
       <pubDate>Tue, 21 Nov 2023 22:44:57 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/ML/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/ML/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Data</title>
+      <link>http://localhost:41769/www6vAlgo/tags/Data/</link>
+      <pubDate>Wed, 27 Sep 2023 12:11:03 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/Data/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Data Selection</title>
+      <link>http://localhost:41769/www6vAlgo/tags/Data-Selection/</link>
+      <pubDate>Fri, 05 May 2023 19:14:41 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/Data-Selection/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Dataset</title>
+      <link>http://localhost:41769/www6vAlgo/tags/dataset/</link>
+      <pubDate>Thu, 27 Apr 2023 17:22:35 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/dataset/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>SFT</title>
+      <link>http://localhost:41769/www6vAlgo/tags/SFT/</link>
+      <pubDate>Mon, 24 Apr 2023 17:38:55 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/SFT/</guid>
       <description></description>
     </item>
     <item>
       <title>Pytorch</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/Pytorch/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/Pytorch/</link>
       <pubDate>Tue, 28 Mar 2023 15:47:08 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/Pytorch/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/Pytorch/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>DataProcess</title>
+      <link>http://localhost:41769/www6vAlgo/tags/dataProcess/</link>
+      <pubDate>Sat, 18 Mar 2023 18:57:23 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/dataProcess/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Instruct-Tuning</title>
+      <link>http://localhost:41769/www6vAlgo/tags/Instruct-Tuning/</link>
+      <pubDate>Sun, 12 Mar 2023 16:00:05 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/Instruct-Tuning/</guid>
       <description></description>
     </item>
     <item>
       <title>Tokenizer</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/Tokenizer/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/Tokenizer/</link>
       <pubDate>Sun, 26 Feb 2023 17:28:01 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/Tokenizer/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/Tokenizer/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>STF</title>
+      <link>http://localhost:41769/www6vAlgo/tags/STF/</link>
+      <pubDate>Tue, 21 Feb 2023 14:21:23 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/STF/</guid>
       <description></description>
     </item>
     <item>
       <title>Transformer</title>
-      <link>https://www6v.github.io/www6vAlgo/tags/Transformer/</link>
+      <link>http://localhost:41769/www6vAlgo/tags/Transformer/</link>
       <pubDate>Thu, 16 Feb 2023 13:57:57 +0000</pubDate>
-      <guid>https://www6v.github.io/www6vAlgo/tags/Transformer/</guid>
+      <guid>http://localhost:41769/www6vAlgo/tags/Transformer/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>Prompt-Tuning</title>
+      <link>http://localhost:41769/www6vAlgo/tags/Prompt-Tuning/</link>
+      <pubDate>Wed, 25 Jan 2023 19:11:28 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/Prompt-Tuning/</guid>
+      <description></description>
+    </item>
+    <item>
+      <title>AIGC</title>
+      <link>http://localhost:41769/www6vAlgo/tags/AIGC/</link>
+      <pubDate>Wed, 28 Dec 2022 03:06:21 +0000</pubDate>
+      <guid>http://localhost:41769/www6vAlgo/tags/AIGC/</guid>
       <description></description>
     </item>
   </channel>

@@ -1,77 +1,78 @@
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
-<head>
-  <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="
-  专家混合模型 (MoE) 架构技术
-  #
-
--&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;-
-
-  1.0 引言：重新定义 AI 模型的可扩展性
-  #
-
-专家混合模型（Mixture-of-Experts, MoE）是一种先进的神经网络架构，它基于“条件计算”范式，为人工智能领域最核心的挑战之一——模型规模扩展，提供了优雅且高效的解决方案。其核心价值主张在于：允许模型参数数量实现巨大规模的扩展，而无需按比例增加训练和推理所需的计算成本。通过在每次前向传播中仅激活模型参数的一个小子集（即“专家”），MoE 架构成功地打破了传统稠密模型中性能提升与计算开销之间的强耦合关系。
-在当今追求万亿参数规模的时代，这一特性使 MoE 成为构建尖端人工智能系统（如业界传闻的 GPT-4 架构及开源领域的 Mixtral 模型）的基石技术。它不仅解决了模型扩展的瓶颈，更催生了一系列关于模型专业化、计算效率和分布式系统设计的新思路。
-本文档旨在提供一份关于专家混合模型架构的综合性技术白皮书。我们将首先深入剖析 MoE 的核心工作原理，追溯其从理论雏形到成为现代大规模 AI 系统计算支柱的发展历程。随后，我们将系统性地探讨实施 MoE 所面临的关键技术挑战，如专家容量管理、负载均衡和令牌丢弃，并分析其主流解决方案。此外，本文还将对现代 MoE 架构进行分类，探讨高级路由机制的演进，并分析其在 Transformer 模型不同组件中的扩展应用。最终，通过对知名 MoE 模型的案例分析，我们将展望这一架构在塑造下一代人工智能系统中的深远影响。
-现在，让我们从探究 MoE 架构最基本的工作原理开始。
-
-  2.0 MoE 的核心原理与发展历程
-  #
-
-要全面掌握专家混合模型在现代人工智能中的应用，首先必须理解其基础的构成要素和演进脉络。MoE 的设计思想并非一蹴而就，而是历经三十余年的持续演进，从一个精巧的理论雏形，逐步发展成为支撑万亿参数级别模型的关键计算支柱。本章将追溯这一历程，阐释其核心工作原理，并梳理其发展过程中的关键里程碑。
-
-  2.1 核心原理阐释
-  #
-
-经典的 MoE 架构建立在一个直观而强大的“分而治之”思想之上。它将一个复杂的、宏观的预测问题分解为多个子任务，并训练一组专门化的“专家”来分别处理这些子任务。其核心组件协同工作，确保每个输入都能被最合适的专家高效处理。
-
-专家模型 (Expert Models): 每个专家本身就是一个小型的、专门化的神经网络（例如，一个前馈网络）。与试图解决整个问题的单一大型模型不同，每个专家被训练来专注于解决特定类型的数据或任务的某个方面，从而在其专长领域内达到更高的性能。
-门控网络 (Gating Network / Router): 门控网络是 MoE 架构的动态控制器和决策核心。它的职责是接收输入数据，并判断哪个或哪些专家最适合处理该输入。它会输出一个权重分布，该分布决定了每个专家的输出在最终结果中所占的比重。在现代稀疏 MoE 架构中，这个网络通常被称为“路由器”，它会为每个输入令牌（token）选择一到两个最相关的专家。
-分而治之 (Divide-and-Conquer): 综合来看，MoE 通过门控网络将复杂的任务智能地委托给最合适的专家，实现了高效的任务分解与协作。这种方法使得模型能够更有效地处理异构和复杂的数据分布，因为不同的专家可以学习数据中不同的潜在模式，从而共同提升模型的整体处理效率和准确性。
-
-
-  2.2 发展历程中的关键里程碑
-  #
-
-MoE 架构从一个理论概念演变为支撑前沿大语言模型的核心技术，其发展历程中包含了几个决定性的创新节点。">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343a40">
-<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://www6v.github.io/www6vAlgo/docs/LLM/MoE/MoE/">
-  <meta property="og:site_name" content="LLM 算法">
-  <meta property="og:title" content="(原理)MoE">
-  <meta property="og:description" content="专家混合模型 (MoE) 架构技术 # -——————————————————————————-
-1.0 引言：重新定义 AI 模型的可扩展性 # 专家混合模型（Mixture-of-Experts, MoE）是一种先进的神经网络架构，它基于“条件计算”范式，为人工智能领域最核心的挑战之一——模型规模扩展，提供了优雅且高效的解决方案。其核心价值主张在于：允许模型参数数量实现巨大规模的扩展，而无需按比例增加训练和推理所需的计算成本。通过在每次前向传播中仅激活模型参数的一个小子集（即“专家”），MoE 架构成功地打破了传统稠密模型中性能提升与计算开销之间的强耦合关系。
-在当今追求万亿参数规模的时代，这一特性使 MoE 成为构建尖端人工智能系统（如业界传闻的 GPT-4 架构及开源领域的 Mixtral 模型）的基石技术。它不仅解决了模型扩展的瓶颈，更催生了一系列关于模型专业化、计算效率和分布式系统设计的新思路。
-本文档旨在提供一份关于专家混合模型架构的综合性技术白皮书。我们将首先深入剖析 MoE 的核心工作原理，追溯其从理论雏形到成为现代大规模 AI 系统计算支柱的发展历程。随后，我们将系统性地探讨实施 MoE 所面临的关键技术挑战，如专家容量管理、负载均衡和令牌丢弃，并分析其主流解决方案。此外，本文还将对现代 MoE 架构进行分类，探讨高级路由机制的演进，并分析其在 Transformer 模型不同组件中的扩展应用。最终，通过对知名 MoE 模型的案例分析，我们将展望这一架构在塑造下一代人工智能系统中的深远影响。
-现在，让我们从探究 MoE 架构最基本的工作原理开始。
-2.0 MoE 的核心原理与发展历程 # 要全面掌握专家混合模型在现代人工智能中的应用，首先必须理解其基础的构成要素和演进脉络。MoE 的设计思想并非一蹴而就，而是历经三十余年的持续演进，从一个精巧的理论雏形，逐步发展成为支撑万亿参数级别模型的关键计算支柱。本章将追溯这一历程，阐释其核心工作原理，并梳理其发展过程中的关键里程碑。
-2.1 核心原理阐释 # 经典的 MoE 架构建立在一个直观而强大的“分而治之”思想之上。它将一个复杂的、宏观的预测问题分解为多个子任务，并训练一组专门化的“专家”来分别处理这些子任务。其核心组件协同工作，确保每个输入都能被最合适的专家高效处理。
-专家模型 (Expert Models): 每个专家本身就是一个小型的、专门化的神经网络（例如，一个前馈网络）。与试图解决整个问题的单一大型模型不同，每个专家被训练来专注于解决特定类型的数据或任务的某个方面，从而在其专长领域内达到更高的性能。 门控网络 (Gating Network / Router): 门控网络是 MoE 架构的动态控制器和决策核心。它的职责是接收输入数据，并判断哪个或哪些专家最适合处理该输入。它会输出一个权重分布，该分布决定了每个专家的输出在最终结果中所占的比重。在现代稀疏 MoE 架构中，这个网络通常被称为“路由器”，它会为每个输入令牌（token）选择一到两个最相关的专家。 分而治之 (Divide-and-Conquer): 综合来看，MoE 通过门控网络将复杂的任务智能地委托给最合适的专家，实现了高效的任务分解与协作。这种方法使得模型能够更有效地处理异构和复杂的数据分布，因为不同的专家可以学习数据中不同的潜在模式，从而共同提升模型的整体处理效率和准确性。 2.2 发展历程中的关键里程碑 # MoE 架构从一个理论概念演变为支撑前沿大语言模型的核心技术，其发展历程中包含了几个决定性的创新节点。">
-  <meta property="og:locale" content="en">
-  <meta property="og:type" content="website">
-<title>(原理)MoE | LLM 算法</title>
-<link rel="icon" href="/www6vAlgo/favicon.png" >
-<link rel="manifest" href="/www6vAlgo/manifest.json">
-<link rel="canonical" href="https://www6v.github.io/www6vAlgo/docs/LLM/MoE/MoE/">
-<link rel="stylesheet" href="/www6vAlgo/book.min.6c8b9d2a1fc95075ed7da46ca81060b39add8fff6741ac51259f768929281e2c.css" integrity="sha256-bIudKh/JUHXtfaRsqBBgs5rdj/9nQaxRJZ92iSkoHiw=" crossorigin="anonymous">
-  <script defer src="/www6vAlgo/fuse.min.js"></script>
-  <script defer src="/www6vAlgo/en.search.min.c6bdae82854efb1639987bb145d4642e7a44cb83dbd9d54b517eef198185e5e6.js" integrity="sha256-xr2ugoVO&#43;xY5mHuxRdRkLnpEy4Pb2dVLUX7vGYGF5eY=" crossorigin="anonymous"></script>
-<link rel="alternate" type="application/rss+xml" href="https://www6v.github.io/www6vAlgo/docs/LLM/MoE/MoE/index.xml" title="LLM 算法" />
-<!--
+<head><script src="/www6vAlgo/livereload.js?mindelay=10&amp;v=2&amp;port=41769&amp;path=www6vAlgo/livereload" data-no-instant defer></script>
+  <!--
 Made with Book Theme
 https://github.com/alex-shpak/hugo-book
 -->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="专家混合模型 (MoE) 架构技术# -——————————————————————————-
+1.0 引言：重新定义 AI 模型的可扩展性# 专家混合模型（Mixture-of-Experts, MoE）是一种先进的神经网络架构，它基于“条件计算”范式，为人工智能领域最核心的挑战之一——模型规模扩展，提供了优雅且高效的解决方案。其核心价值主张在于：允许模型参数数量实现巨大规模的扩展，而无需按比例增加训练和推理所需的计算成本。通过在每次前向传播中仅激活模型参数的一个小子集（即“专家”），MoE 架构成功地打破了传统稠密模型中性能提升与计算开销之间的强耦合关系。
+在当今追求万亿参数规模的时代，这一特性使 MoE 成为构建尖端人工智能系统（如业界传闻的 GPT-4 架构及开源领域的 Mixtral 模型）的基石技术。它不仅解决了模型扩展的瓶颈，更催生了一系列关于模型专业化、计算效率和分布式系统设计的新思路。
+本文档旨在提供一份关于专家混合模型架构的综合性技术白皮书。我们将首先深入剖析 MoE 的核心工作原理，追溯其从理论雏形到成为现代大规模 AI 系统计算支柱的发展历程。随后，我们将系统性地探讨实施 MoE 所面临的关键技术挑战，如专家容量管理、负载均衡和令牌丢弃，并分析其主流解决方案。此外，本文还将对现代 MoE 架构进行分类，探讨高级路由机制的演进，并分析其在 Transformer 模型不同组件中的扩展应用。最终，通过对知名 MoE 模型的案例分析，我们将展望这一架构在塑造下一代人工智能系统中的深远影响。
+现在，让我们从探究 MoE 架构最基本的工作原理开始。
+2.0 MoE 的核心原理与发展历程# 要全面掌握专家混合模型在现代人工智能中的应用，首先必须理解其基础的构成要素和演进脉络。MoE 的设计思想并非一蹴而就，而是历经三十余年的持续演进，从一个精巧的理论雏形，逐步发展成为支撑万亿参数级别模型的关键计算支柱。本章将追溯这一历程，阐释其核心工作原理，并梳理其发展过程中的关键里程碑。
+2.1 核心原理阐释# 经典的 MoE 架构建立在一个直观而强大的“分而治之”思想之上。它将一个复杂的、宏观的预测问题分解为多个子任务，并训练一组专门化的“专家”来分别处理这些子任务。其核心组件协同工作，确保每个输入都能被最合适的专家高效处理。
+专家模型 (Expert Models): 每个专家本身就是一个小型的、专门化的神经网络（例如，一个前馈网络）。与试图解决整个问题的单一大型模型不同，每个专家被训练来专注于解决特定类型的数据或任务的某个方面，从而在其专长领域内达到更高的性能。 门控网络 (Gating Network / Router): 门控网络是 MoE 架构的动态控制器和决策核心。它的职责是接收输入数据，并判断哪个或哪些专家最适合处理该输入。它会输出一个权重分布，该分布决定了每个专家的输出在最终结果中所占的比重。在现代稀疏 MoE 架构中，这个网络通常被称为“路由器”，它会为每个输入令牌（token）选择一到两个最相关的专家。 分而治之 (Divide-and-Conquer): 综合来看，MoE 通过门控网络将复杂的任务智能地委托给最合适的专家，实现了高效的任务分解与协作。这种方法使得模型能够更有效地处理异构和复杂的数据分布，因为不同的专家可以学习数据中不同的潜在模式，从而共同提升模型的整体处理效率和准确性。 2.2 发展历程中的关键里程碑# MoE 架构从一个理论概念演变为支撑前沿大语言模型的核心技术，其发展历程中包含了几个决定性的创新节点。
+早期起源 (1991): MoE 的概念最早由 Jacobs 等人在 1991 年提出。他们确立了“门控网络”动态选择“专家模型”处理输入的基础原则。这个早期的框架虽然尚未应用于大规模深度学习，但为后来的条件计算和集成学习思想奠定了理论基石。 稀疏门控革命 (2017): 随着深度学习的发展，Shazeer 等人在其里程碑式的论文《Outrageously Large Neural Networks》中，为 MoE 适应现代大规模训练带来了革命性突破。他们引入了两大核心创新：“top-k 路由”****“辅助负载均衡损失”，用于确保所有专家得到相对均匀的利用，解决了训练不稳定和部分专家未得到充分训练的问题。这些创新使得训练拥有数十亿甚至更多参数的神经网络成为可能。 简化与规模化 (2021): Fedus 等人提出的 Switch Transformer 进一步简化并优化了稀疏 MoE 架构。通过采用更激进的 top-1 路由（即每个令牌仅被分配给一个专家），Switch Transformer 显著降低了通信开销，同时在多个大规模自然语言处理基准测试中取得了顶尖性能。这一简洁而高效的设计为后续的大规模系统（如 Google 的 T5 家族以及 GPT 和 PaLM 等模型）的架构探索提供了重要参考，并证明了 MoE 在实现万亿参数模型方面的巨大潜力。 结构化稀疏与效率 (2022): 针对早期 MoE 实现中的令牌丢弃和硬件利用率问题，Gale 等人提出了 Dropless MoE，并在 MegaBlocks 系统中实现。他们将稀疏 MoE 计算重构为块稀疏矩阵乘法，这种硬件感知的范式消除了令牌丢弃和容量限制的必要性。MegaBlocks 实现了卓越的扩展效率和硬件利用率，代表了向工业级、高性能稀疏 MoE 框架演进的关键一步。 从最初的理论模型到现代万亿参数系统的计算支柱，MoE 的演变清晰地展示了人工智能领域在平衡模型规模、计算效率和专业化能力方面取得的巨大进步。然而，要成功实施这些强大的模型，必须首先解决一系列独特的技术挑战。
+">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343a40">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="http://localhost:41769/www6vAlgo/docs/LLM/MOE/MoE/">
+  <meta property="og:site_name" content="LLM 算法">
+  <meta property="og:title" content="(原理)MoE">
+  <meta property="og:description" content="专家混合模型 (MoE) 架构技术# -——————————————————————————-
+1.0 引言：重新定义 AI 模型的可扩展性# 专家混合模型（Mixture-of-Experts, MoE）是一种先进的神经网络架构，它基于“条件计算”范式，为人工智能领域最核心的挑战之一——模型规模扩展，提供了优雅且高效的解决方案。其核心价值主张在于：允许模型参数数量实现巨大规模的扩展，而无需按比例增加训练和推理所需的计算成本。通过在每次前向传播中仅激活模型参数的一个小子集（即“专家”），MoE 架构成功地打破了传统稠密模型中性能提升与计算开销之间的强耦合关系。
+在当今追求万亿参数规模的时代，这一特性使 MoE 成为构建尖端人工智能系统（如业界传闻的 GPT-4 架构及开源领域的 Mixtral 模型）的基石技术。它不仅解决了模型扩展的瓶颈，更催生了一系列关于模型专业化、计算效率和分布式系统设计的新思路。
+本文档旨在提供一份关于专家混合模型架构的综合性技术白皮书。我们将首先深入剖析 MoE 的核心工作原理，追溯其从理论雏形到成为现代大规模 AI 系统计算支柱的发展历程。随后，我们将系统性地探讨实施 MoE 所面临的关键技术挑战，如专家容量管理、负载均衡和令牌丢弃，并分析其主流解决方案。此外，本文还将对现代 MoE 架构进行分类，探讨高级路由机制的演进，并分析其在 Transformer 模型不同组件中的扩展应用。最终，通过对知名 MoE 模型的案例分析，我们将展望这一架构在塑造下一代人工智能系统中的深远影响。
+现在，让我们从探究 MoE 架构最基本的工作原理开始。
+2.0 MoE 的核心原理与发展历程# 要全面掌握专家混合模型在现代人工智能中的应用，首先必须理解其基础的构成要素和演进脉络。MoE 的设计思想并非一蹴而就，而是历经三十余年的持续演进，从一个精巧的理论雏形，逐步发展成为支撑万亿参数级别模型的关键计算支柱。本章将追溯这一历程，阐释其核心工作原理，并梳理其发展过程中的关键里程碑。
+2.1 核心原理阐释# 经典的 MoE 架构建立在一个直观而强大的“分而治之”思想之上。它将一个复杂的、宏观的预测问题分解为多个子任务，并训练一组专门化的“专家”来分别处理这些子任务。其核心组件协同工作，确保每个输入都能被最合适的专家高效处理。
+专家模型 (Expert Models): 每个专家本身就是一个小型的、专门化的神经网络（例如，一个前馈网络）。与试图解决整个问题的单一大型模型不同，每个专家被训练来专注于解决特定类型的数据或任务的某个方面，从而在其专长领域内达到更高的性能。 门控网络 (Gating Network / Router): 门控网络是 MoE 架构的动态控制器和决策核心。它的职责是接收输入数据，并判断哪个或哪些专家最适合处理该输入。它会输出一个权重分布，该分布决定了每个专家的输出在最终结果中所占的比重。在现代稀疏 MoE 架构中，这个网络通常被称为“路由器”，它会为每个输入令牌（token）选择一到两个最相关的专家。 分而治之 (Divide-and-Conquer): 综合来看，MoE 通过门控网络将复杂的任务智能地委托给最合适的专家，实现了高效的任务分解与协作。这种方法使得模型能够更有效地处理异构和复杂的数据分布，因为不同的专家可以学习数据中不同的潜在模式，从而共同提升模型的整体处理效率和准确性。 2.2 发展历程中的关键里程碑# MoE 架构从一个理论概念演变为支撑前沿大语言模型的核心技术，其发展历程中包含了几个决定性的创新节点。
+早期起源 (1991): MoE 的概念最早由 Jacobs 等人在 1991 年提出。他们确立了“门控网络”动态选择“专家模型”处理输入的基础原则。这个早期的框架虽然尚未应用于大规模深度学习，但为后来的条件计算和集成学习思想奠定了理论基石。 稀疏门控革命 (2017): 随着深度学习的发展，Shazeer 等人在其里程碑式的论文《Outrageously Large Neural Networks》中，为 MoE 适应现代大规模训练带来了革命性突破。他们引入了两大核心创新：“top-k 路由”****“辅助负载均衡损失”，用于确保所有专家得到相对均匀的利用，解决了训练不稳定和部分专家未得到充分训练的问题。这些创新使得训练拥有数十亿甚至更多参数的神经网络成为可能。 简化与规模化 (2021): Fedus 等人提出的 Switch Transformer 进一步简化并优化了稀疏 MoE 架构。通过采用更激进的 top-1 路由（即每个令牌仅被分配给一个专家），Switch Transformer 显著降低了通信开销，同时在多个大规模自然语言处理基准测试中取得了顶尖性能。这一简洁而高效的设计为后续的大规模系统（如 Google 的 T5 家族以及 GPT 和 PaLM 等模型）的架构探索提供了重要参考，并证明了 MoE 在实现万亿参数模型方面的巨大潜力。 结构化稀疏与效率 (2022): 针对早期 MoE 实现中的令牌丢弃和硬件利用率问题，Gale 等人提出了 Dropless MoE，并在 MegaBlocks 系统中实现。他们将稀疏 MoE 计算重构为块稀疏矩阵乘法，这种硬件感知的范式消除了令牌丢弃和容量限制的必要性。MegaBlocks 实现了卓越的扩展效率和硬件利用率，代表了向工业级、高性能稀疏 MoE 框架演进的关键一步。 从最初的理论模型到现代万亿参数系统的计算支柱，MoE 的演变清晰地展示了人工智能领域在平衡模型规模、计算效率和专业化能力方面取得的巨大进步。然而，要成功实施这些强大的模型，必须首先解决一系列独特的技术挑战。">
+  <meta property="og:locale" content="en">
+  <meta property="og:type" content="website">
+
+
+  <meta itemprop="name" content="(原理)MoE">
+  <meta itemprop="description" content="专家混合模型 (MoE) 架构技术# -——————————————————————————-
+1.0 引言：重新定义 AI 模型的可扩展性# 专家混合模型（Mixture-of-Experts, MoE）是一种先进的神经网络架构，它基于“条件计算”范式，为人工智能领域最核心的挑战之一——模型规模扩展，提供了优雅且高效的解决方案。其核心价值主张在于：允许模型参数数量实现巨大规模的扩展，而无需按比例增加训练和推理所需的计算成本。通过在每次前向传播中仅激活模型参数的一个小子集（即“专家”），MoE 架构成功地打破了传统稠密模型中性能提升与计算开销之间的强耦合关系。
+在当今追求万亿参数规模的时代，这一特性使 MoE 成为构建尖端人工智能系统（如业界传闻的 GPT-4 架构及开源领域的 Mixtral 模型）的基石技术。它不仅解决了模型扩展的瓶颈，更催生了一系列关于模型专业化、计算效率和分布式系统设计的新思路。
+本文档旨在提供一份关于专家混合模型架构的综合性技术白皮书。我们将首先深入剖析 MoE 的核心工作原理，追溯其从理论雏形到成为现代大规模 AI 系统计算支柱的发展历程。随后，我们将系统性地探讨实施 MoE 所面临的关键技术挑战，如专家容量管理、负载均衡和令牌丢弃，并分析其主流解决方案。此外，本文还将对现代 MoE 架构进行分类，探讨高级路由机制的演进，并分析其在 Transformer 模型不同组件中的扩展应用。最终，通过对知名 MoE 模型的案例分析，我们将展望这一架构在塑造下一代人工智能系统中的深远影响。
+现在，让我们从探究 MoE 架构最基本的工作原理开始。
+2.0 MoE 的核心原理与发展历程# 要全面掌握专家混合模型在现代人工智能中的应用，首先必须理解其基础的构成要素和演进脉络。MoE 的设计思想并非一蹴而就，而是历经三十余年的持续演进，从一个精巧的理论雏形，逐步发展成为支撑万亿参数级别模型的关键计算支柱。本章将追溯这一历程，阐释其核心工作原理，并梳理其发展过程中的关键里程碑。
+2.1 核心原理阐释# 经典的 MoE 架构建立在一个直观而强大的“分而治之”思想之上。它将一个复杂的、宏观的预测问题分解为多个子任务，并训练一组专门化的“专家”来分别处理这些子任务。其核心组件协同工作，确保每个输入都能被最合适的专家高效处理。
+专家模型 (Expert Models): 每个专家本身就是一个小型的、专门化的神经网络（例如，一个前馈网络）。与试图解决整个问题的单一大型模型不同，每个专家被训练来专注于解决特定类型的数据或任务的某个方面，从而在其专长领域内达到更高的性能。 门控网络 (Gating Network / Router): 门控网络是 MoE 架构的动态控制器和决策核心。它的职责是接收输入数据，并判断哪个或哪些专家最适合处理该输入。它会输出一个权重分布，该分布决定了每个专家的输出在最终结果中所占的比重。在现代稀疏 MoE 架构中，这个网络通常被称为“路由器”，它会为每个输入令牌（token）选择一到两个最相关的专家。 分而治之 (Divide-and-Conquer): 综合来看，MoE 通过门控网络将复杂的任务智能地委托给最合适的专家，实现了高效的任务分解与协作。这种方法使得模型能够更有效地处理异构和复杂的数据分布，因为不同的专家可以学习数据中不同的潜在模式，从而共同提升模型的整体处理效率和准确性。 2.2 发展历程中的关键里程碑# MoE 架构从一个理论概念演变为支撑前沿大语言模型的核心技术，其发展历程中包含了几个决定性的创新节点。
+早期起源 (1991): MoE 的概念最早由 Jacobs 等人在 1991 年提出。他们确立了“门控网络”动态选择“专家模型”处理输入的基础原则。这个早期的框架虽然尚未应用于大规模深度学习，但为后来的条件计算和集成学习思想奠定了理论基石。 稀疏门控革命 (2017): 随着深度学习的发展，Shazeer 等人在其里程碑式的论文《Outrageously Large Neural Networks》中，为 MoE 适应现代大规模训练带来了革命性突破。他们引入了两大核心创新：“top-k 路由”****“辅助负载均衡损失”，用于确保所有专家得到相对均匀的利用，解决了训练不稳定和部分专家未得到充分训练的问题。这些创新使得训练拥有数十亿甚至更多参数的神经网络成为可能。 简化与规模化 (2021): Fedus 等人提出的 Switch Transformer 进一步简化并优化了稀疏 MoE 架构。通过采用更激进的 top-1 路由（即每个令牌仅被分配给一个专家），Switch Transformer 显著降低了通信开销，同时在多个大规模自然语言处理基准测试中取得了顶尖性能。这一简洁而高效的设计为后续的大规模系统（如 Google 的 T5 家族以及 GPT 和 PaLM 等模型）的架构探索提供了重要参考，并证明了 MoE 在实现万亿参数模型方面的巨大潜力。 结构化稀疏与效率 (2022): 针对早期 MoE 实现中的令牌丢弃和硬件利用率问题，Gale 等人提出了 Dropless MoE，并在 MegaBlocks 系统中实现。他们将稀疏 MoE 计算重构为块稀疏矩阵乘法，这种硬件感知的范式消除了令牌丢弃和容量限制的必要性。MegaBlocks 实现了卓越的扩展效率和硬件利用率，代表了向工业级、高性能稀疏 MoE 框架演进的关键一步。 从最初的理论模型到现代万亿参数系统的计算支柱，MoE 的演变清晰地展示了人工智能领域在平衡模型规模、计算效率和专业化能力方面取得的巨大进步。然而，要成功实施这些强大的模型，必须首先解决一系列独特的技术挑战。">
+  <meta itemprop="datePublished" content="2025-05-03T18:22:23+00:00">
+  <meta itemprop="dateModified" content="2025-05-03T18:22:23+00:00">
+  <meta itemprop="wordCount" content="905">
+
+<title>(原理)MoE | LLM 算法</title>
+<link rel="icon" href="/www6vAlgo/favicon.png" >
+<link rel="manifest" href="/www6vAlgo/manifest.json">
+<link rel="canonical" href="http://localhost:41769/www6vAlgo/docs/LLM/MOE/MoE/">
+<link rel="stylesheet" href="/www6vAlgo/book.min.cc2c524ed250aac81b23d1f4af87344917b325208841feca0968fe450f570575.css" integrity="sha256-zCxSTtJQqsgbI9H0r4c0SRezJSCIQf7KCWj&#43;RQ9XBXU=" crossorigin="anonymous">
+
+
+  <script defer src="/www6vAlgo/fuse.min.js"></script>
+  <script defer src="/www6vAlgo/en.search.min.55e674a7ab83d51b2ead301cf45f2d6472ef48c05ddb8cf6e4c8ea119f55c10b.js" integrity="sha256-VeZ0p6uD1RsurTAc9F8tZHLvSMBd24z25MjqEZ9VwQs=" crossorigin="anonymous"></script>
+
+
+<link rel="alternate" type="application/rss+xml" href="http://localhost:41769/www6vAlgo/docs/LLM/MOE/MoE/index.xml" title="LLM 算法" />
+
   
 </head>
-<body dir="ltr">
+<body dir="ltr" class="book-kind-section book-type-docs">
   <input type="checkbox" class="hidden toggle" id="menu-control" />
   <input type="checkbox" class="hidden toggle" id="toc-control" />
   <main class="container flex">
-    <aside class="book-menu">
-      <div class="book-menu-content">
-        
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
   <nav>
 <h2 class="book-brand">
   <a class="flex align-center" href="/www6vAlgo/"><span>LLM 算法</span>
@@ -80,7 +81,10 @@ https://github.com/alex-shpak/hugo-book
 
 
 <div class="book-search hidden">
-  <input type="text" id="book-search-input" placeholder="Search" aria-label="Search" maxlength="64" data-hotkeys="s/" />
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
   <div class="book-search-spinner hidden"></div>
   <ul id="book-search-results"></ul>
 </div>
@@ -98,8 +102,6 @@ https://github.com/alex-shpak/hugo-book
 
 
 
-
-
   
   <ul>
     
@@ -110,9 +112,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-ca51f083a72ceb6f7ce7aac637ec4cff" class="toggle"  />
-    <label for="section-ca51f083a72ceb6f7ce7aac637ec4cff" class="flex justify-between">
-      <a role="button" class="">DeepLearning</a>
+    <input type="checkbox" id="section-d2e63d23b29cfc28b3bf650ee082da12" class="toggle"  />
+    <label for="section-d2e63d23b29cfc28b3bf650ee082da12" class="flex">
+      <a role="button" class="">
+        DeepLearning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -126,9 +130,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-ca800fece441ac3e580321c74f3e9d49" class="toggle"  />
-    <label for="section-ca800fece441ac3e580321c74f3e9d49" class="flex justify-between">
-      <a role="button" class="">basic</a>
+    <input type="checkbox" id="section-6605eaa8f449afdbde6e77fa8eedcb0b" class="toggle"  />
+    <label for="section-6605eaa8f449afdbde6e77fa8eedcb0b" class="flex">
+      <a role="button" class="">
+        basic</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -142,7 +148,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeepLearning/" class="">Deep Learning</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeepLearning/" class="">
+      Deep Learning</a>
   
 
           
@@ -160,7 +167,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningForwardBackward/" class="">(原理&amp;实战)前向/反向传播</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningForwardBackward/" class="">
+      (原理&amp;实战)前向/反向传播</a>
   
 
           
@@ -178,7 +186,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningLoss/" class="">(原理&amp;实战)交叉熵损失</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningLoss/" class="">
+      (原理&amp;实战)交叉熵损失</a>
   
 
           
@@ -196,7 +205,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningOverfitting/" class="">(原理)过拟合</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/DeeplearningOverfitting/" class="">
+      (原理)过拟合</a>
   
 
           
@@ -214,7 +224,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/basic/Pytorch/" class="">(实战)PyTorch</a>
+    <a href="/www6vAlgo/docs/DeepLearning/basic/Pytorch/" class="">
+      (实战)PyTorch</a>
   
 
           
@@ -237,9 +248,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1a190617d0c8a17ae9ae2d3ed30bd150" class="toggle"  />
-    <label for="section-1a190617d0c8a17ae9ae2d3ed30bd150" class="flex justify-between">
-      <a role="button" class="">正则化</a>
+    <input type="checkbox" id="section-2e7de56959fd17c93ef3617d87d33a2c" class="toggle"  />
+    <label for="section-2e7de56959fd17c93ef3617d87d33a2c" class="flex">
+      <a role="button" class="">
+        正则化</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -253,7 +266,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/WeightDecay/" class="">(原理&amp;实战)权重衰减</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/WeightDecay/" class="">
+      (原理&amp;实战)权重衰减</a>
   
 
           
@@ -271,7 +285,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/Dropout/" class="">(原理&amp;实战)Dropout</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E6%AD%A3%E5%88%99%E5%8C%96/Dropout/" class="">
+      (原理&amp;实战)Dropout</a>
   
 
           
@@ -294,9 +309,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1424866912bd75b061251f3b3e940596" class="toggle"  />
-    <label for="section-1424866912bd75b061251f3b3e940596" class="flex justify-between">
-      <a role="button" class="">网络优化</a>
+    <input type="checkbox" id="section-f2e8020e001a6b0ba870e31c065d7d65" class="toggle"  />
+    <label for="section-f2e8020e001a6b0ba870e31c065d7d65" class="flex">
+      <a role="button" class="">
+        网络优化</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -310,7 +327,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningLearningRate/" class="">(原理)学习率</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningLearningRate/" class="">
+      (原理)学习率</a>
   
 
           
@@ -328,7 +346,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningBatchsize/" class="">(原理)Batchsize</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningBatchsize/" class="">
+      (原理)Batchsize</a>
   
 
           
@@ -346,7 +365,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningNorm/" class="">规范化 Norm</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningNorm/" class="">
+      规范化 Norm</a>
   
 
           
@@ -364,7 +384,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningGradOpt/" class="">(原理)梯度优化</a>
+    <a href="/www6vAlgo/docs/DeepLearning/%E7%BD%91%E7%BB%9C%E4%BC%98%E5%8C%96/DeeplearningGradOpt/" class="">
+      (原理)梯度优化</a>
   
 
           
@@ -387,9 +408,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d175a581e6d1d294c2886df9f4e638fd" class="toggle"  />
-    <label for="section-d175a581e6d1d294c2886df9f4e638fd" class="flex justify-between">
-      <a role="button" class="">Transformer</a>
+    <input type="checkbox" id="section-22df41bc6b3a3a1c0dde8c824d049244" class="toggle"  />
+    <label for="section-22df41bc6b3a3a1c0dde8c824d049244" class="flex">
+      <a role="button" class="">
+        Transformer</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -403,7 +426,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Transformer/" class="">(原理)Transformer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Transformer/" class="">
+      (原理)Transformer</a>
   
 
           
@@ -421,7 +445,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/SelfAttention/" class="">(原理)Self-Attention</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/SelfAttention/" class="">
+      (原理)Self-Attention</a>
   
 
           
@@ -439,7 +464,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/ModelGQA/" class="">(原理)GQA</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/ModelGQA/" class="">
+      (原理)GQA</a>
   
 
           
@@ -457,7 +483,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TransformerCode/" class="">(实战)Transformer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TransformerCode/" class="">
+      (实战)Transformer</a>
   
 
           
@@ -475,7 +502,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TrainTokenizer/" class="">Tokenizer</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/TrainTokenizer/" class="">
+      Tokenizer</a>
   
 
           
@@ -493,9 +521,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-986dec1b5e65fdcdcaa6d6a6bdce0c55" class="toggle"  />
-    <label for="section-986dec1b5e65fdcdcaa6d6a6bdce0c55" class="flex justify-between">
-      <a role="button" class="">Embedding</a>
+    <input type="checkbox" id="section-d1b70874acbcadd904a98ddabaa65711" class="toggle"  />
+    <label for="section-d1b70874acbcadd904a98ddabaa65711" class="flex">
+      <a role="button" class="">
+        Embedding</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -509,7 +539,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/survey/" class="">(Survey)Embedding</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/survey/" class="">
+      (Survey)Embedding</a>
   
 
           
@@ -527,617 +558,14 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/Embedding/" class="">(原理)Embedding</a>
+    <a href="/www6vAlgo/docs/DeepLearning/Transformer/Embedding/Embedding/" class="">
+      (原理)Embedding</a>
   
 
           
   <ul>
     
   </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li class="book-section-flat" >
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-47d8239bc563cf0526676851b768f952" class="toggle"  />
-    <label for="section-47d8239bc563cf0526676851b768f952" class="flex justify-between">
-      <a role="button" class="">机器学习</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLData/" class="">机器学习-数据</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLModel/" class="">机器学习-模型</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li class="book-section-flat" >
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-4e4529562f8a7b2d9d29129d5ea9bac5" class="toggle"  />
-    <label for="section-4e4529562f8a7b2d9d29129d5ea9bac5" class="flex justify-between">
-      <a role="button" class="">Agent</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-60b219d176761004985eb3d1d13b669b" class="toggle"  />
-    <label for="section-60b219d176761004985eb3d1d13b669b" class="flex justify-between">
-      <a role="button" class="">Deep Research</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-f0f072a0394d584d8a25ad8b8d2e588d" class="toggle"  />
-    <label for="section-f0f072a0394d584d8a25ad8b8d2e588d" class="flex justify-between">
-      <a role="button" class="">Survey</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/Survey/" class="">Survey</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/TongyiDeepresearchNT/" class="">(NT)Tongyi DeepResearch</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-2b697507cc5afe0d0d3a9e33baa16d54" class="toggle"  />
-    <label for="section-2b697507cc5afe0d0d3a9e33baa16d54" class="flex justify-between">
-      <a role="button" class="">Search</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Search-R1/" class="">Search-R1</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/websailer/" class="">WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Kimi-Researcher/" class="">Kimi-Researcher</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/A1websailer/" class="">(A1)WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/NTwebsailer/" class="">(NT)WebSailor</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ea73c6f1ab732373f29d955cc823fb27" class="toggle"  />
-    <label for="section-ea73c6f1ab732373f29d955cc823fb27" class="flex justify-between">
-      <a role="button" class="">Agentic RL</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-0d41075c5b4525f04c44a1ab283f6633" class="toggle"  />
-    <label for="section-0d41075c5b4525f04c44a1ab283f6633" class="flex justify-between">
-      <a role="button" class="">Survey</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/survey/survey/" class="">(Survey)Agentic RL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-e93f77db75a578ffc7c9756362505d3f" class="toggle"  />
-    <label for="section-e93f77db75a578ffc7c9756362505d3f" class="flex justify-between">
-      <a role="button" class="">Tool</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/OTC/" class="">OTC</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ReTool/" class="">ReTool</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ToolRL/" class="">ToolRL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ae322d2a9ee4cad39082f50bf62a89c2" class="toggle"  />
-    <label for="section-ae322d2a9ee4cad39082f50bf62a89c2" class="flex justify-between">
-      <a role="button" class="">infra</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/ROLL/" class="">(原理&amp;实践)ROLL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-ab5ee90ca06130a7d987b7c7a73b3f78" class="toggle"  />
-    <label for="section-ab5ee90ca06130a7d987b7c7a73b3f78" class="flex justify-between">
-      <a role="button" class="">verl</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verlA1/" class="">(A1)veRL架构</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verl/" class="">HybridFlow[veRL]</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/verl_rewardA1/" class="">(A1)veRL自定义奖励计算</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/verl/veRLConfig/" class="">(原理&amp;实战)veRL Config</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-f9253511c5ccbde840cbc205d12226df" class="toggle"  />
-    <label for="section-f9253511c5ccbde840cbc205d12226df" class="flex justify-between">
-      <a role="button" class="">AREAL</a>
-    </label>
-  
-
-          
-  <ul>
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-NT/" class="">(NT)AREAL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL/" class="">(原理|实践)AREAL</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/" class="">AREAL partial-rollout</a>
-  
 
         </li>
       
@@ -1164,9 +592,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-8289f046e5a8f2479317b06c48dded09" class="toggle"  />
-    <label for="section-8289f046e5a8f2479317b06c48dded09" class="flex justify-between">
-      <a role="button" class="">强化学习</a>
+    <input type="checkbox" id="section-6f2f48fc2c6a928674b03eb6f9d140cb" class="toggle"  />
+    <label for="section-6f2f48fc2c6a928674b03eb6f9d140cb" class="flex">
+      <a role="button" class="">
+        机器学习</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1180,9 +610,54 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-fd4324249788d4f101352645b9815095" class="toggle"  />
-    <label for="section-fd4324249788d4f101352645b9815095" class="flex justify-between">
-      <a role="button" class="">Core</a>
+    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLData/" class="">
+      机器学习-数据</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0/MLModel/" class="">
+      机器学习-模型</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li class="book-section-flat" >
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-65f09663c316fb5a9d0360f96ccd7c5b" class="toggle"  />
+    <label for="section-65f09663c316fb5a9d0360f96ccd7c5b" class="flex">
+      <a role="button" class="">
+        Agent</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1196,9 +671,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-a4b91a8ec30520aa20445e5046653468" class="toggle"  />
-    <label for="section-a4b91a8ec30520aa20445e5046653468" class="flex justify-between">
-      <a role="button" class="">PPO family</a>
+    <input type="checkbox" id="section-3aa681e3174115388299925d90d06d43" class="toggle"  />
+    <label for="section-3aa681e3174115388299925d90d06d43" class="flex">
+      <a role="button" class="">
+        Deep Research</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1212,68 +689,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO/" class="">(原理)PPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO1/" class="">(原理)PPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/PPO-family/RewardModel/" class="">(原理|实现)PPO-RewardModel</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <input type="checkbox" id="section-792edea28c7fa6c149b193954c187e3e" class="toggle"  />
-    <label for="section-792edea28c7fa6c149b193954c187e3e" class="flex justify-between">
-      <a role="button" class="">GRPO Family</a>
+    <input type="checkbox" id="section-ced73a82b127c00075e05dcd39d2ca3a" class="toggle"  />
+    <label for="section-ced73a82b127c00075e05dcd39d2ca3a" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1287,7 +707,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPODeepseek/" class="">(实战)GRPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/Survey/" class="">
+      Survey</a>
   
 
           
@@ -1305,25 +726,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPO/" class="">(原理)GRPO</a>
-  
-
-          
-  <ul>
-    
-  </ul>
-
-        </li>
-      
-    
-      
-        <li>
-          
-  
-  
-
-  
-    <a href="/www6vAlgo/docs/RL/core/GRPO-family/DAPO/" class="">(原理)DAPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Survey/TongyiDeepresearchNT/" class="">
+      (NT)Tongyi DeepResearch</a>
   
 
           
@@ -1346,7 +750,26 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/compare/" class="">(原理) 综述</a>
+    <input type="checkbox" id="section-6312a7805bfd9d31ada80d32414247b6" class="toggle"  />
+    <label for="section-6312a7805bfd9d31ada80d32414247b6" class="flex">
+      <a role="button" class="">
+        Search</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Search-R1/" class="">
+      Search-R1</a>
   
 
           
@@ -1364,7 +787,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/DPO/" class="">(原理|实现)DPO</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/websailer/" class="">
+      WebSailor</a>
   
 
           
@@ -1382,7 +806,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/unified/" class="">unified paradigm</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/Kimi-Researcher/" class="">
+      Kimi-Researcher</a>
   
 
           
@@ -1400,7 +825,675 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/RL/core/RLVR/" class="">RLVR</a>
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/A1websailer/" class="">
+      (A1)WebSailor</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Deep-Research/Search/NTwebsailer/" class="">
+      (NT)WebSailor</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-a5be3cf2b8c00e8acf5cc6f8ea2f4963" class="toggle"  />
+    <label for="section-a5be3cf2b8c00e8acf5cc6f8ea2f4963" class="flex">
+      <a role="button" class="">
+        Agentic RL</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3320363b6f4962c864e4eda0cf576c3c" class="toggle"  />
+    <label for="section-3320363b6f4962c864e4eda0cf576c3c" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/survey/survey/" class="">
+      (Survey)Agentic RL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-be64275b84f52939b73d85a4b0c8b13d" class="toggle"  />
+    <label for="section-be64275b84f52939b73d85a4b0c8b13d" class="flex">
+      <a role="button" class="">
+        Tool</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/OTC/" class="">
+      OTC</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ReTool/" class="">
+      ReTool</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/Agentic-RL/Tool/ToolRL/" class="">
+      ToolRL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e37d32e0b32f8ea10de0dff8a962d406" class="toggle"  />
+    <label for="section-e37d32e0b32f8ea10de0dff8a962d406" class="flex">
+      <a role="button" class="">
+        infra</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/ROLL/" class="">
+      (原理&amp;实践)ROLL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-57293341230541d5818b52203a315c24" class="toggle"  />
+    <label for="section-57293341230541d5818b52203a315c24" class="flex">
+      <a role="button" class="">
+        verl</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verlA1/" class="">
+      (A1)veRL架构</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verl/" class="">
+      HybridFlow[veRL]</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/verl_rewardA1/" class="">
+      (A1)veRL自定义奖励计算</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/verl/veRLConfig/" class="">
+      (原理&amp;实战)veRL Config</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4c86a64de2b7e7589301857005cb3d95" class="toggle"  />
+    <label for="section-4c86a64de2b7e7589301857005cb3d95" class="flex">
+      <a role="button" class="">
+        AREAL</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-NT/" class="">
+      (NT)AREAL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL/" class="">
+      (原理|实践)AREAL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/Agent/infra/AREAL/AREAL-partial-rollout/areal_offpolicyness_analysis/" class="">
+      AREAL partial-rollout</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li class="book-section-flat" >
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-954bf7bd5baff0c935267957cd2a93ef" class="toggle"  />
+    <label for="section-954bf7bd5baff0c935267957cd2a93ef" class="flex">
+      <a role="button" class="">
+        强化学习</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2ccc701a788c9b184c6d4ad896e7c661" class="toggle"  />
+    <label for="section-2ccc701a788c9b184c6d4ad896e7c661" class="flex">
+      <a role="button" class="">
+        Core</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2dac25769fe92c344724a1e134cd4833" class="toggle"  />
+    <label for="section-2dac25769fe92c344724a1e134cd4833" class="flex">
+      <a role="button" class="">
+        PPO family</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO/" class="">
+      (原理)PPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/PPO1/" class="">
+      (原理)PPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/PPO-family/RewardModel/" class="">
+      (原理|实现)PPO-RewardModel</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9ad46934205661b2a81381ffc6bfc6e6" class="toggle"  />
+    <label for="section-9ad46934205661b2a81381ffc6bfc6e6" class="flex">
+      <a role="button" class="">
+        GRPO Family</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPODeepseek/" class="">
+      (实战)GRPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/GRPO/" class="">
+      (原理)GRPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/GRPO-family/DAPO/" class="">
+      (原理)DAPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/compare/" class="">
+      (原理) 综述</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/DPO/" class="">
+      (原理|实现)DPO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/unified/" class="">
+      unified paradigm</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/RL/core/RLVR/" class="">
+      RLVR</a>
   
 
           
@@ -1428,9 +1521,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-74da2f7bc7a3fb6c948028291efa6462" class="toggle" checked />
-    <label for="section-74da2f7bc7a3fb6c948028291efa6462" class="flex justify-between">
-      <a role="button" class="">LLM</a>
+    <input type="checkbox" id="section-e5336dd8a1f9de3761e4891e157fa2f9" class="toggle" checked />
+    <label for="section-e5336dd8a1f9de3761e4891e157fa2f9" class="flex">
+      <a role="button" class="">
+        LLM</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1444,9 +1539,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-50717b22c392318484ed92082d544dd2" class="toggle"  />
-    <label for="section-50717b22c392318484ed92082d544dd2" class="flex justify-between">
-      <a role="button" class="">Survey</a>
+    <input type="checkbox" id="section-e9a7e968d94bf80d5f653220156551ac" class="toggle"  />
+    <label for="section-e9a7e968d94bf80d5f653220156551ac" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1460,7 +1557,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LargeModelSurvey/" class="">(综述)大模型</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LargeModelSurvey/" class="">
+      (综述)大模型</a>
   
 
           
@@ -1478,7 +1576,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LargeModel/" class="">大模型</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LargeModel/" class="">
+      大模型</a>
   
 
           
@@ -1496,7 +1595,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Deep-Dive/" class="">LLM Deep Dive</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Deep-Dive/" class="">
+      LLM Deep Dive</a>
   
 
           
@@ -1514,7 +1614,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Compare/" class="">LLM架构演进</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LLM-Compare/" class="">
+      LLM架构演进</a>
   
 
           
@@ -1532,7 +1633,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Survey/LeaderBoard/" class="">大模型 排行榜</a>
+    <a href="/www6vAlgo/docs/LLM/Survey/LeaderBoard/" class="">
+      大模型 排行榜</a>
   
 
           
@@ -1555,9 +1657,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-fb69e8f04a6f9bb8fb43ebdb9607c2d9" class="toggle"  />
-    <label for="section-fb69e8f04a6f9bb8fb43ebdb9607c2d9" class="flex justify-between">
-      <a role="button" class="">Dense</a>
+    <input type="checkbox" id="section-57a1c2a6210c773ac812d63f943d4cdf" class="toggle"  />
+    <label for="section-57a1c2a6210c773ac812d63f943d4cdf" class="flex">
+      <a role="button" class="">
+        Dense</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1571,7 +1675,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Family/" class="">GPT 系列</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Family/" class="">
+      GPT 系列</a>
   
 
           
@@ -1589,7 +1694,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Llama/" class="">LLaMA</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Llama/" class="">
+      LLaMA</a>
   
 
           
@@ -1607,7 +1713,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/LlamaFamily/" class="">LLaMA 家族</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/LlamaFamily/" class="">
+      LLaMA 家族</a>
   
 
           
@@ -1625,7 +1732,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/Llama3-1/" class="">Llama3.1</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/Llama3-1/" class="">
+      Llama3.1</a>
   
 
           
@@ -1643,7 +1751,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Dense/BERT/" class="">(原理)BERT</a>
+    <a href="/www6vAlgo/docs/LLM/Dense/BERT/" class="">
+      (原理)BERT</a>
   
 
           
@@ -1666,9 +1775,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-00115c923a3b56db78447633045b86e5" class="toggle"  />
-    <label for="section-00115c923a3b56db78447633045b86e5" class="flex justify-between">
-      <a role="button" class="">Reasoning</a>
+    <input type="checkbox" id="section-67452e561e889cd407a677c8ed5a1ebc" class="toggle"  />
+    <label for="section-67452e561e889cd407a677c8ed5a1ebc" class="flex">
+      <a role="button" class="">
+        Reasoning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1682,9 +1793,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-eb6efb7e57d9b3bd5d67d76eb45cf382" class="toggle"  />
-    <label for="section-eb6efb7e57d9b3bd5d67d76eb45cf382" class="flex justify-between">
-      <a role="button" class="">Survey</a>
+    <input type="checkbox" id="section-9c08cb15bd6d12be1c36f208ab305cf1" class="toggle"  />
+    <label for="section-9c08cb15bd6d12be1c36f208ab305cf1" class="flex">
+      <a role="button" class="">
+        Survey</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1698,7 +1811,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningTTS/" class="">(Survey) Test-Time Scaling</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningTTS/" class="">
+      (Survey) Test-Time Scaling</a>
   
 
           
@@ -1716,7 +1830,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningPostTraining/" class="">(Survey)Reasoning LLM Post-Training</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Survey/ReasoningPostTraining/" class="">
+      (Survey)Reasoning LLM Post-Training</a>
   
 
           
@@ -1739,9 +1854,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1a4f5c4ee7bee807e0e4278f7f7d8719" class="toggle"  />
-    <label for="section-1a4f5c4ee7bee807e0e4278f7f7d8719" class="flex justify-between">
-      <a role="button" class="">Qwen</a>
+    <input type="checkbox" id="section-b67a80ff6085ad2a0b9b0289674d6557" class="toggle"  />
+    <label for="section-b67a80ff6085ad2a0b9b0289674d6557" class="flex">
+      <a role="button" class="">
+        Qwen</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1755,7 +1872,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3/" class="">Qwen3</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3/" class="">
+      Qwen3</a>
   
 
           
@@ -1773,7 +1891,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3-report/" class="">Qwen3 Report</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/Qwen3-report/" class="">
+      Qwen3 Report</a>
   
 
           
@@ -1791,7 +1910,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/qwen-next/" class="">(原理)Qwen3-Next</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Qwen/qwen-next/" class="">
+      (原理)Qwen3-Next</a>
   
 
           
@@ -1814,9 +1934,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-4a652c2712b37ada613861578ed20563" class="toggle"  />
-    <label for="section-4a652c2712b37ada613861578ed20563" class="flex justify-between">
-      <a role="button" class="">Deepseek</a>
+    <input type="checkbox" id="section-872fa1a656f7c492ecbf5ca6fd57e680" class="toggle"  />
+    <label for="section-872fa1a656f7c492ecbf5ca6fd57e680" class="flex">
+      <a role="button" class="">
+        Deepseek</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1830,9 +1952,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-48f04557895a93e37ea069284a46fb42" class="toggle"  />
-    <label for="section-48f04557895a93e37ea069284a46fb42" class="flex justify-between">
-      <a role="button" class="">Post-training</a>
+    <input type="checkbox" id="section-a927a823d034505e2095a6f447ceb75d" class="toggle"  />
+    <label for="section-a927a823d034505e2095a6f447ceb75d" class="flex">
+      <a role="button" class="">
+        Post-training</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1846,7 +1970,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekDistill/" class="">(实战)Deepseek 蒸馏</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekDistill/" class="">
+      (实战)Deepseek 蒸馏</a>
   
 
           
@@ -1864,7 +1989,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekSFT/" class="">(实战)Deepseek R1 SFT</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/post-training/DeepseekSFT/" class="">
+      (实战)Deepseek R1 SFT</a>
   
 
           
@@ -1887,9 +2013,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-3e1c0837357e9aacf6d05cbed5dc4d1f" class="toggle"  />
-    <label for="section-3e1c0837357e9aacf6d05cbed5dc4d1f" class="flex justify-between">
-      <a role="button" class="">R1</a>
+    <input type="checkbox" id="section-f3cb9a16da7dbf1a596b857462882592" class="toggle"  />
+    <label for="section-f3cb9a16da7dbf1a596b857462882592" class="flex">
+      <a role="button" class="">
+        R1</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1903,7 +2031,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain2/" class="">解读 DeepSeek[邱锡鹏]</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain2/" class="">
+      解读 DeepSeek[邱锡鹏]</a>
   
 
           
@@ -1921,7 +2050,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain1/" class="">解读 DeepSeek[刘知远]</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekExplain1/" class="">
+      解读 DeepSeek[刘知远]</a>
   
 
           
@@ -1939,7 +2069,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/ReasoningLLM/" class="">(原理)Reasoning LLM</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/ReasoningLLM/" class="">
+      (原理)Reasoning LLM</a>
   
 
           
@@ -1957,7 +2088,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekR1/" class="">(原理) DeepSeek R1</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/R1/DeepSeekR1/" class="">
+      (原理) DeepSeek R1</a>
   
 
           
@@ -1980,9 +2112,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-1e90ca9a2107f4bd9f4516a445b1bdcf" class="toggle"  />
-    <label for="section-1e90ca9a2107f4bd9f4516a445b1bdcf" class="flex justify-between">
-      <a role="button" class="">V3</a>
+    <input type="checkbox" id="section-1f83d847a938478d65de7370768504fc" class="toggle"  />
+    <label for="section-1f83d847a938478d65de7370768504fc" class="flex">
+      <a role="button" class="">
+        V3</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -1996,7 +2130,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/V3/DeepSeek/" class="">DeepSeek V3</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Deepseek/V3/DeepSeek/" class="">
+      DeepSeek V3</a>
   
 
           
@@ -2024,9 +2159,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d9743338127b6aab5ee87bc9bc97be5e" class="toggle"  />
-    <label for="section-d9743338127b6aab5ee87bc9bc97be5e" class="flex justify-between">
-      <a role="button" class="">kimi</a>
+    <input type="checkbox" id="section-b8019ef5ad9abe8afc30e5bdaf392bf9" class="toggle"  />
+    <label for="section-b8019ef5ad9abe8afc30e5bdaf392bf9" class="flex">
+      <a role="button" class="">
+        kimi</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2040,7 +2177,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2/" class="">(翻译)kimi k2</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2/" class="">
+      (翻译)kimi k2</a>
   
 
           
@@ -2058,7 +2196,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2-thinking/" class="">Kimi K2 Thinking</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/k2-thinking/" class="">
+      Kimi K2 Thinking</a>
   
 
           
@@ -2076,7 +2215,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/" class="">Kimi1.5</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/1.5/" class="">
+      Kimi1.5</a>
   
 
           
@@ -2094,7 +2234,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/K2A1/" class="">(A1)K2 论文</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/kimi/K2A1/" class="">
+      (A1)K2 论文</a>
   
 
           
@@ -2117,9 +2258,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-6d0afc3f46dbf37aaf932c7a930559a9" class="toggle"  />
-    <label for="section-6d0afc3f46dbf37aaf932c7a930559a9" class="flex justify-between">
-      <a role="button" class="">Overthinking</a>
+    <input type="checkbox" id="section-4aaf38d029dce54e864e03110323ca43" class="toggle"  />
+    <label for="section-4aaf38d029dce54e864e03110323ca43" class="flex">
+      <a role="button" class="">
+        Overthinking</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2133,7 +2276,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Reasoning/Overthinking/survey/" class="">(Survey)Overthinking</a>
+    <a href="/www6vAlgo/docs/LLM/Reasoning/Overthinking/survey/" class="">
+      (Survey)Overthinking</a>
   
 
           
@@ -2156,9 +2300,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-5366419f34f701d933f9513a09b5b014" class="toggle"  />
-    <label for="section-5366419f34f701d933f9513a09b5b014" class="flex justify-between">
-      <a role="button" class="">快慢思考</a>
+    <input type="checkbox" id="section-161fde06d727574c230c9e94a41c8c25" class="toggle"  />
+    <label for="section-161fde06d727574c230c9e94a41c8c25" class="flex">
+      <a role="button" class="">
+        快慢思考</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2182,9 +2328,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-69a7d42415bc536b90d48518db8c889c" class="toggle" checked />
-    <label for="section-69a7d42415bc536b90d48518db8c889c" class="flex justify-between">
-      <a role="button" class="">MOE</a>
+    <input type="checkbox" id="section-ad2d2dad2d885ec3ccd6498a34e51181" class="toggle" checked />
+    <label for="section-ad2d2dad2d885ec3ccd6498a34e51181" class="flex">
+      <a role="button" class="">
+        MOE</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2198,7 +2346,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/ModelMOE/" class="">(原理)Visual  MOE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/ModelMOE/" class="">
+      (原理)Visual  MOE</a>
   
 
           
@@ -2216,7 +2365,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/ModelMOECode/" class="">(代码)MOE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/ModelMOECode/" class="">
+      (代码)MOE</a>
   
 
           
@@ -2234,7 +2384,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/MoE/MoE/" class="active">(原理)MoE</a>
+    <a href="/www6vAlgo/docs/LLM/MOE/MoE/" class="active">
+      (原理)MoE</a>
   
 
           
@@ -2257,9 +2408,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-d3ad2ad02a69d9fe3f2c5be5fef9a925" class="toggle"  />
-    <label for="section-d3ad2ad02a69d9fe3f2c5be5fef9a925" class="flex justify-between">
-      <a role="button" class="">Core</a>
+    <input type="checkbox" id="section-ca0a571633f18ecd2b2875cee488e9f0" class="toggle"  />
+    <label for="section-ca0a571633f18ecd2b2875cee488e9f0" class="flex">
+      <a role="button" class="">
+        Core</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2273,7 +2426,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/ScalingLaw/" class="">Scaling Law</a>
+    <a href="/www6vAlgo/docs/LLM/core/ScalingLaw/" class="">
+      Scaling Law</a>
   
 
           
@@ -2291,7 +2445,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/Emergent/" class="">(原理)涌现现象</a>
+    <a href="/www6vAlgo/docs/LLM/core/Emergent/" class="">
+      (原理)涌现现象</a>
   
 
           
@@ -2309,7 +2464,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/Eval/" class="">测评 *</a>
+    <a href="/www6vAlgo/docs/LLM/core/Eval/" class="">
+      测评 *</a>
   
 
           
@@ -2327,9 +2483,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-49880184e06fd9cedeebad822a47bb36" class="toggle"  />
-    <label for="section-49880184e06fd9cedeebad822a47bb36" class="flex justify-between">
-      <a role="button" class="">Token Sampling</a>
+    <input type="checkbox" id="section-bc03b551c754e2fbaac18f9089afe771" class="toggle"  />
+    <label for="section-bc03b551c754e2fbaac18f9089afe771" class="flex">
+      <a role="button" class="">
+        Token Sampling</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2343,7 +2501,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/token-sampling/token-sampling/" class="">(翻译)token sampling</a>
+    <a href="/www6vAlgo/docs/LLM/core/token-sampling/token-sampling/" class="">
+      (翻译)token sampling</a>
   
 
           
@@ -2361,7 +2520,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/Core/token-sampling/temperature/" class="">Token Sampling Methods</a>
+    <a href="/www6vAlgo/docs/LLM/core/token-sampling/temperature/" class="">
+      Token Sampling Methods</a>
   
 
           
@@ -2389,9 +2549,11 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <input type="checkbox" id="section-dcc7208d3f790b5592723fa605667723" class="toggle"  />
-    <label for="section-dcc7208d3f790b5592723fa605667723" class="flex justify-between">
-      <a role="button" class="">Challenge</a>
+    <input type="checkbox" id="section-889d7e9515d63eeaccca59f54b0c4191" class="toggle"  />
+    <label for="section-889d7e9515d63eeaccca59f54b0c4191" class="flex">
+      <a role="button" class="">
+        Challenge</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
     </label>
   
 
@@ -2405,7 +2567,8 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/challenge/Hallucination/" class="">(原理)幻觉问题</a>
+    <a href="/www6vAlgo/docs/LLM/challenge/Hallucination/" class="">
+      (原理)幻觉问题</a>
   
 
           
@@ -2423,7 +2586,650 @@ https://github.com/alex-shpak/hugo-book
   
 
   
-    <a href="/www6vAlgo/docs/LLM/challenge/ImpossibleTriangle/" class="">(原理)不可能三角</a>
+    <a href="/www6vAlgo/docs/LLM/challenge/ImpossibleTriangle/" class="">
+      (原理)不可能三角</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-cdddec56478682cb1273cc2462f1f4a8" class="toggle"  />
+    <label for="section-cdddec56478682cb1273cc2462f1f4a8" class="flex">
+      <a role="button" class="">
+        FineTuning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0a071d50fa66662d1220d81d6cff789d" class="toggle"  />
+    <label for="section-0a071d50fa66662d1220d81d6cff789d" class="flex">
+      <a role="button" class="">
+        Instruct Tuning</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Instruct-Tuning/InstructTuning/" class="">
+      (原理)Instruct Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Instruct-Tuning/InstructTuningSurvey/" class="">
+      (Survey)Instruct Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-41d692f3b17a0865bfbd31e88e913d73" class="toggle"  />
+    <label for="section-41d692f3b17a0865bfbd31e88e913d73" class="flex">
+      <a role="button" class="">
+        实践 *</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningBestPractice/" class="">
+      (最佳实践)SFT  &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningWhen/" class="">
+      (原理)Fine-Tuning 时机</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/%E5%AE%9E%E8%B7%B5/FineTuningBert/" class="">
+      Fine Tuning-Bert</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-64ddf81ec31a79139fd81662d4beffce" class="toggle"  />
+    <label for="section-64ddf81ec31a79139fd81662d4beffce" class="flex">
+      <a role="button" class="">
+        PEFT *</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/FineTuning/" class="">
+      (原理)PEFT &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/FineTuningPEFT/" class="">
+      (实战)PEFT 概述</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Soft Prompt</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PromptTuning/" class="">
+      (原理)Prompt Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuning/" class="">
+      P-Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PEFTPtuningPractice/" class="">
+      (实战)PEFT P-Tuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Soft-Prompt/PromptTuningPractice/" class="">
+      (实战)PromptTuning</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Lora</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Lora/PEFTQLora/" class="">
+      (原理|实战) QLoRA *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/PEFT/Lora/PEFTLora/" class="">
+      (实战) Lora &#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3fcc5b233e3d0af507d2a10ba44e3255" class="toggle"  />
+    <label for="section-3fcc5b233e3d0af507d2a10ba44e3255" class="flex">
+      <a role="button" class="">
+        Data</a>
+      <img src="/www6vAlgo/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Data Quality</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Quality</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Quality/DataSFTQuality/" class="">
+      (原理)LIMA, LESS</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Diversity</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Diversity/SelfInstruct/" class="">
+      (原理)SELF-INSTRUCT&#43;</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Diversity/DataSelfQA/" class="">
+      (原理|实战)Self-QA *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Instruction Complexity</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Data-Quality/Instruction-Complexity/DataWizard/" class="">
+      (原理)Wizard</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a>
+      Task composition</a>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/Task-composition/DatasetSFT/" class="">
+      (原理)SFT 数据组合 *</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DataSFTScaling/" class="">
+      (原理)SFT Scaling</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DataSelection/" class="">
+      (原理)Data Selection</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/www6vAlgo/docs/LLM/FineTuning/Data/DatasetSFTList/" class="">
+      (List)SFT数据集</a>
   
 
           
@@ -2446,6 +3252,10 @@ https://github.com/alex-shpak/hugo-book
     
   </ul>
 
+        </li>
+      
+    
+  </ul>
 
 
 
@@ -2467,30 +3277,31 @@ https://github.com/alex-shpak/hugo-book
   <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
 
 
+
+  </div>
+</aside>
  
-      </div>
-    </aside>
 
     <div class="book-page">
-      <header class="book-header">
+      <header class="book-header hidden">
         
   <div class="flex align-center justify-between">
   <label for="menu-control">
-    <img src="/www6vAlgo/svg/menu.svg" class="book-icon" alt="Menu" />
+    <img src="/www6vAlgo/icons/menu.svg" class="book-icon" alt="Menu" />
   </label>
 
   <h3>(原理)MoE</h3>
 
   <label for="toc-control">
     
-    <img src="/www6vAlgo/svg/toc.svg" class="book-icon" alt="Table of Contents" />
+    <img src="/www6vAlgo/icons/toc.svg" class="book-icon" alt="Table of Contents" />
     
   </label>
 </div>
 
 
   
-  <aside class="hidden clearfix">
+  <aside class="hidden">
     
   
 <nav id="TableOfContents">
@@ -2562,38 +3373,23 @@ https://github.com/alex-shpak/hugo-book
 
       
       
-  <article class="markdown book-article"><h1 id="专家混合模型-moe-架构技术">
-  专家混合模型 (MoE) 架构技术
-  <a class="anchor" href="#%e4%b8%93%e5%ae%b6%e6%b7%b7%e5%90%88%e6%a8%a1%e5%9e%8b-moe-%e6%9e%b6%e6%9e%84%e6%8a%80%e6%9c%af">#</a>
-</h1>
+  <article class="markdown book-article"><h1 id="专家混合模型-moe-架构技术">专家混合模型 (MoE) 架构技术<a class="anchor" href="#%e4%b8%93%e5%ae%b6%e6%b7%b7%e5%90%88%e6%a8%a1%e5%9e%8b-moe-%e6%9e%b6%e6%9e%84%e6%8a%80%e6%9c%af">#</a></h1>
 <p>-&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;-</p>
-<h2 id="10-引言重新定义-ai-模型的可扩展性">
-  1.0 引言：重新定义 AI 模型的可扩展性
-  <a class="anchor" href="#10-%e5%bc%95%e8%a8%80%e9%87%8d%e6%96%b0%e5%ae%9a%e4%b9%89-ai-%e6%a8%a1%e5%9e%8b%e7%9a%84%e5%8f%af%e6%89%a9%e5%b1%95%e6%80%a7">#</a>
-</h2>
+<h2 id="10-引言重新定义-ai-模型的可扩展性">1.0 引言：重新定义 AI 模型的可扩展性<a class="anchor" href="#10-%e5%bc%95%e8%a8%80%e9%87%8d%e6%96%b0%e5%ae%9a%e4%b9%89-ai-%e6%a8%a1%e5%9e%8b%e7%9a%84%e5%8f%af%e6%89%a9%e5%b1%95%e6%80%a7">#</a></h2>
 <p>专家混合模型（Mixture-of-Experts, MoE）是一种先进的神经网络架构，它基于“条件计算”范式，为人工智能领域最核心的挑战之一——模型规模扩展，提供了优雅且高效的解决方案。其核心价值主张在于：允许模型参数数量实现巨大规模的扩展，而无需按比例增加训练和推理所需的计算成本。通过在每次前向传播中仅激活模型参数的一个小子集（即“专家”），MoE 架构成功地打破了传统稠密模型中性能提升与计算开销之间的强耦合关系。</p>
 <p>在当今追求万亿参数规模的时代，这一特性使 MoE 成为构建尖端人工智能系统（如业界传闻的 GPT-4 架构及开源领域的 Mixtral 模型）的基石技术。它不仅解决了模型扩展的瓶颈，更催生了一系列关于模型专业化、计算效率和分布式系统设计的新思路。</p>
 <p>本文档旨在提供一份关于专家混合模型架构的综合性技术白皮书。我们将首先深入剖析 MoE 的核心工作原理，追溯其从理论雏形到成为现代大规模 AI 系统计算支柱的发展历程。随后，我们将系统性地探讨实施 MoE 所面临的关键技术挑战，如专家容量管理、负载均衡和令牌丢弃，并分析其主流解决方案。此外，本文还将对现代 MoE 架构进行分类，探讨高级路由机制的演进，并分析其在 Transformer 模型不同组件中的扩展应用。最终，通过对知名 MoE 模型的案例分析，我们将展望这一架构在塑造下一代人工智能系统中的深远影响。</p>
 <p>现在，让我们从探究 MoE 架构最基本的工作原理开始。</p>
-<h2 id="20-moe-的核心原理与发展历程">
-  2.0 MoE 的核心原理与发展历程
-  <a class="anchor" href="#20-moe-%e7%9a%84%e6%a0%b8%e5%bf%83%e5%8e%9f%e7%90%86%e4%b8%8e%e5%8f%91%e5%b1%95%e5%8e%86%e7%a8%8b">#</a>
-</h2>
+<h2 id="20-moe-的核心原理与发展历程">2.0 MoE 的核心原理与发展历程<a class="anchor" href="#20-moe-%e7%9a%84%e6%a0%b8%e5%bf%83%e5%8e%9f%e7%90%86%e4%b8%8e%e5%8f%91%e5%b1%95%e5%8e%86%e7%a8%8b">#</a></h2>
 <p>要全面掌握专家混合模型在现代人工智能中的应用，首先必须理解其基础的构成要素和演进脉络。MoE 的设计思想并非一蹴而就，而是历经三十余年的持续演进，从一个精巧的理论雏形，逐步发展成为支撑万亿参数级别模型的关键计算支柱。本章将追溯这一历程，阐释其核心工作原理，并梳理其发展过程中的关键里程碑。</p>
-<h3 id="21-核心原理阐释">
-  2.1 核心原理阐释
-  <a class="anchor" href="#21-%e6%a0%b8%e5%bf%83%e5%8e%9f%e7%90%86%e9%98%90%e9%87%8a">#</a>
-</h3>
+<h3 id="21-核心原理阐释">2.1 核心原理阐释<a class="anchor" href="#21-%e6%a0%b8%e5%bf%83%e5%8e%9f%e7%90%86%e9%98%90%e9%87%8a">#</a></h3>
 <p>经典的 MoE 架构建立在一个直观而强大的“分而治之”思想之上。它将一个复杂的、宏观的预测问题分解为多个子任务，并训练一组专门化的“专家”来分别处理这些子任务。其核心组件协同工作，确保每个输入都能被最合适的专家高效处理。</p>
 <ul>
 <li><strong>专家模型 (Expert Models):</strong> 每个专家本身就是一个小型的、专门化的神经网络（例如，一个前馈网络）。与试图解决整个问题的单一大型模型不同，每个专家被训练来专注于解决特定类型的数据或任务的某个方面，从而在其专长领域内达到更高的性能。</li>
 <li><strong>门控网络 (Gating Network / Router):</strong> 门控网络是 MoE 架构的动态控制器和决策核心。它的职责是接收输入数据，并判断哪个或哪些专家最适合处理该输入。它会输出一个权重分布，该分布决定了每个专家的输出在最终结果中所占的比重。在现代稀疏 MoE 架构中，这个网络通常被称为“路由器”，它会为每个输入令牌（token）选择一到两个最相关的专家。</li>
 <li><strong>分而治之 (Divide-and-Conquer):</strong> 综合来看，MoE 通过门控网络将复杂的任务智能地委托给最合适的专家，实现了高效的任务分解与协作。这种方法使得模型能够更有效地处理异构和复杂的数据分布，因为不同的专家可以学习数据中不同的潜在模式，从而共同提升模型的整体处理效率和准确性。</li>
 </ul>
-<h3 id="22-发展历程中的关键里程碑">
-  2.2 发展历程中的关键里程碑
-  <a class="anchor" href="#22-%e5%8f%91%e5%b1%95%e5%8e%86%e7%a8%8b%e4%b8%ad%e7%9a%84%e5%85%b3%e9%94%ae%e9%87%8c%e7%a8%8b%e7%a2%91">#</a>
-</h3>
+<h3 id="22-发展历程中的关键里程碑">2.2 发展历程中的关键里程碑<a class="anchor" href="#22-%e5%8f%91%e5%b1%95%e5%8e%86%e7%a8%8b%e4%b8%ad%e7%9a%84%e5%85%b3%e9%94%ae%e9%87%8c%e7%a8%8b%e7%a2%91">#</a></h3>
 <p>MoE 架构从一个理论概念演变为支撑前沿大语言模型的核心技术，其发展历程中包含了几个决定性的创新节点。</p>
 <ol>
 <li><strong>早期起源 (1991):</strong> MoE 的概念最早由 Jacobs 等人在 1991 年提出。他们确立了“门控网络”动态选择“专家模型”处理输入的基础原则。这个早期的框架虽然尚未应用于大规模深度学习，但为后来的条件计算和集成学习思想奠定了理论基石。</li>
@@ -2602,41 +3398,27 @@ https://github.com/alex-shpak/hugo-book
 <li><strong>结构化稀疏与效率 (2022):</strong> 针对早期 MoE 实现中的令牌丢弃和硬件利用率问题，Gale 等人提出了 <strong>Dropless MoE</strong>，并在 <strong>MegaBlocks</strong> 系统中实现。他们将稀疏 MoE 计算重构为<strong>块稀疏矩阵乘法</strong>，这种硬件感知的范式消除了令牌丢弃和容量限制的必要性。MegaBlocks 实现了卓越的扩展效率和硬件利用率，代表了向工业级、高性能稀疏 MoE 框架演进的关键一步。</li>
 </ol>
 <p>从最初的理论模型到现代万亿参数系统的计算支柱，MoE 的演变清晰地展示了人工智能领域在平衡模型规模、计算效率和专业化能力方面取得的巨大进步。然而，要成功实施这些强大的模型，必须首先解决一系列独特的技术挑战。</p>
-<h2 id="30-关键技术挑战与解决方案">
-  3.0 关键技术挑战与解决方案
-  <a class="anchor" href="#30-%e5%85%b3%e9%94%ae%e6%8a%80%e6%9c%af%e6%8c%91%e6%88%98%e4%b8%8e%e8%a7%a3%e5%86%b3%e6%96%b9%e6%a1%88">#</a>
-</h2>
+<h2 id="30-关键技术挑战与解决方案">3.0 关键技术挑战与解决方案<a class="anchor" href="#30-%e5%85%b3%e9%94%ae%e6%8a%80%e6%9c%af%e6%8c%91%e6%88%98%e4%b8%8e%e8%a7%a3%e5%86%b3%e6%96%b9%e6%a1%88">#</a></h2>
 <p>专家混合模型架构在赋予模型前所未有的扩展性的同时，也引入了一系列独特的系统性挑战。这些挑战源于其条件计算和动态路由的核心机制，若不加以妥善处理，将严重影响模型的训练稳定性和最终性能。本章将聚焦于三个最核心的技术难题——专家容量、负载均衡和令牌丢弃，并深入分析其背后的机制与主流解决方案。</p>
-<h3 id="31-专家容量与容量因子-expert-capacity-and-capacity-factor">
-  3.1 专家容量与容量因子 (Expert Capacity and Capacity Factor)
-  <a class="anchor" href="#31-%e4%b8%93%e5%ae%b6%e5%ae%b9%e9%87%8f%e4%b8%8e%e5%ae%b9%e9%87%8f%e5%9b%a0%e5%ad%90-expert-capacity-and-capacity-factor">#</a>
-</h3>
+<h3 id="31-专家容量与容量因子-expert-capacity-and-capacity-factor">3.1 专家容量与容量因子 (Expert Capacity and Capacity Factor)<a class="anchor" href="#31-%e4%b8%93%e5%ae%b6%e5%ae%b9%e9%87%8f%e4%b8%8e%e5%ae%b9%e9%87%8f%e5%9b%a0%e5%ad%90-expert-capacity-and-capacity-factor">#</a></h3>
 <p>在 MoE 模型中，为了确保计算负载的可预测性和分布式训练的稳定性，每个专家在处理一个批次的数据时，能够接收的令牌数量是有限的。这个上限被称为“专家容量”。Switch Transformer (Fedus et al., 2021) 的研究正式地提出了专家容量的定义，其公式近似为：</p>
-<pre tabindex="0"><code>expert_capacity = (T / N) × α
-</code></pre><p>其中，公式中的每个变量含义如下：</p>
+<pre tabindex="0"><code>expert_capacity = (T / N) × α</code></pre><p>其中，公式中的每个变量含义如下：</p>
 <ul>
 <li><strong>T</strong>: 一个训练批次（batch）中所包含的令牌总数。</li>
 <li><strong>N</strong>: 模型中专家的总数量。</li>
 <li><strong>α</strong>: 容量因子（Capacity Factor），一个可调的超参数，通常设置大于 1.0。</li>
 </ul>
 <p>容量因子 <code>α</code> 在此扮演着双重角色。首先，它是一种控制路由平衡的机制。理想情况下，路由器应将 <code>T</code> 个令牌均匀分配给 <code>N</code> 个专家，每个专家处理 <code>T/N</code> 个令牌。然而，由于路由决策是动态的，完美的均衡几乎不可能实现。<code>α &gt; 1.0</code> 提供了一个“安全边际”或缓冲区，允许专家处理比平均值更多的令牌，以应对路由不均的情况。例如，当 <code>α = 1.25</code> 时，每个专家可以处理比其平均份额多 25% 的令牌。其次，专家容量是一个硬件层面的稳定性约束，它确保了在分布式训练中，每个设备（如 GPU）上的内存分配是固定的，从而防止因某个专家接收过多令牌而导致的计算资源过载。</p>
-<h3 id="32-负载均衡-load-balancing">
-  3.2 负载均衡 (Load Balancing)
-  <a class="anchor" href="#32-%e8%b4%9f%e8%bd%bd%e5%9d%87%e8%a1%a1-load-balancing">#</a>
-</h3>
+<h3 id="32-负载均衡-load-balancing">3.2 负载均衡 (Load Balancing)<a class="anchor" href="#32-%e8%b4%9f%e8%bd%bd%e5%9d%87%e8%a1%a1-load-balancing">#</a></h3>
 <p>负载均衡是 MoE 训练中至关重要的一个环节。其本质在于防止“富者愈富”的效应，即少数专家被路由器频繁选中，处理了绝大多数令牌，而其他专家则长期处于闲置或未充分利用的状态。这种不均衡会导致两个严重问题：一是训练过程不稳定，因为负载过重的专家可能会成为计算瓶颈；二是模型性能下降，因为未被充分训练的专家无法学习到有效的专业知识，从而浪费了大量的模型参数。</p>
 <p>为了解决这个问题，研究者引入了一种<strong>辅助负载均衡损失 (Auxiliary Load-Balancing Loss)</strong> 函数，它作为正则化项被添加到模型的总损失中，以激励路由器将令牌更均匀地分配给所有专家。Switch Transformer (Fedus et al., 2021) 中使用的公式如下：</p>
-<pre tabindex="0"><code>L_balance = λ * N * Σ(f_i * P_i)
-</code></pre><p>在这个公式中，<code>f_i</code> 是实际分配给第 <code>i</code> 个专家的令牌占总令牌数的比例，而 <code>P_i</code> 则是门控网络为第 <code>i</code> 个专家输出的平均门控概率。通过最小化这个损失项，模型被鼓励去平衡 <code>f_i</code> 和 <code>P_i</code> 的乘积，从而实现更均匀的专家利用率。值得注意的是，该公式取代了 Shazeer et al. (2017) 中使用的基于变异系数（coefficient-of-variation）的早期损失函数，提供了一个更简洁、梯度信号更稳定的解决方案。</p>
+<pre tabindex="0"><code>L_balance = λ * N * Σ(f_i * P_i)</code></pre><p>在这个公式中，<code>f_i</code> 是实际分配给第 <code>i</code> 个专家的令牌占总令牌数的比例，而 <code>P_i</code> 则是门控网络为第 <code>i</code> 个专家输出的平均门控概率。通过最小化这个损失项，模型被鼓励去平衡 <code>f_i</code> 和 <code>P_i</code> 的乘积，从而实现更均匀的专家利用率。值得注意的是，该公式取代了 Shazeer et al. (2017) 中使用的基于变异系数（coefficient-of-variation）的早期损失函数，提供了一个更简洁、梯度信号更稳定的解决方案。</p>
 <p>除了辅助损失函数，研究界还探索了其他负载均衡解决方案，主要包括：</p>
 <ul>
 <li><strong>带噪声的 top-k 门控:</strong> 在 Shazeer 等人 (2017) 的早期工作中提出，通过在门控网络的输出上添加少量高斯噪声，可以增加路由决策的随机性，鼓励模型探索并利用更多的专家。</li>
 <li><strong>Expert Choice 路由:</strong> 这是一种创新的路由范式，它将选择方向反转，从“令牌选择专家”变为“专家选择令牌”。每个专家主动从一批令牌中选择它最想处理的 top-k 个，这种机制从根本上保证了每个专家的负载是固定的，从而实现了固有的负载均衡。</li>
 </ul>
-<h3 id="33-令牌丢弃-token-dropping">
-  3.3 令牌丢弃 (Token Dropping)
-  <a class="anchor" href="#33-%e4%bb%a4%e7%89%8c%e4%b8%a2%e5%bc%83-token-dropping">#</a>
-</h3>
+<h3 id="33-令牌丢弃-token-dropping">3.3 令牌丢弃 (Token Dropping)<a class="anchor" href="#33-%e4%bb%a4%e7%89%8c%e4%b8%a2%e5%bc%83-token-dropping">#</a></h3>
 <p>令牌丢弃现象直接与专家容量相关。当路由器分配给某个专家的令牌数量超过了其预设的容量上限时，多余的令牌将被“丢弃”（dropped）。这些被丢弃的令牌会跳过专家计算，其表示通常通过残差连接直接传递到下一层。</p>
 <p>令牌丢弃会对模型性能产生潜在的负面影响，因为它意味着一部分输入信息没有经过专家网络的专门处理，可能导致信息损失。然而，也有观点认为，适度的令牌丢弃（例如，低于 1%）可能起到一种隐性的正则化作用，防止模型对某些专家过度依赖。尽管如此，过高的丢弃率是训练不稳定的明确信号，需要及时解决。</p>
 <p>为了有效缓解令牌丢弃问题，研究界已经开发了多种策略：</p>
@@ -2650,60 +3432,39 @@ https://github.com/alex-shpak/hugo-book
 <li><strong>架构替代方案:</strong> 一些前沿的 MoE 架构从设计层面就旨在消除令牌丢弃。例如，<strong>Soft MoE</strong> 通过一种软性的、可微的加权机制，让每个令牌与所有专家都进行交互，从而避免了硬性的 top-k 选择和容量限制。而 <strong>MegaBlocks</strong> 等框架则通过将 MoE 计算重构为块稀疏矩阵乘法，从系统层面实现了无需丢弃令牌的高效训练。</li>
 </ol>
 <p>总而言之，专家容量、负载均衡和令牌丢弃这三大挑战及其解决方案共同构成了 MoE 系统设计的核心权衡空间。工程师和研究人员必须在模型性能、训练稳定性和计算效率之间做出精心的平衡与选择。这些权衡也催生了现代 MoE 架构的多样化发展。</p>
-<h2 id="40-现代-moe-架构分类体系">
-  4.0 现代 MoE 架构分类体系
-  <a class="anchor" href="#40-%e7%8e%b0%e4%bb%a3-moe-%e6%9e%b6%e6%9e%84%e5%88%86%e7%b1%bb%e4%bd%93%e7%b3%bb">#</a>
-</h2>
+<h2 id="40-现代-moe-架构分类体系">4.0 现代 MoE 架构分类体系<a class="anchor" href="#40-%e7%8e%b0%e4%bb%a3-moe-%e6%9e%b6%e6%9e%84%e5%88%86%e7%b1%bb%e4%bd%93%e7%b3%bb">#</a></h2>
 <p>随着研究的深入，专家混合模型已从单一的稀疏激活范式，演化为一个丰富多样的架构家族。不同的 MoE 架构为特定的目标（如极致的计算效率、更深层次的专家专业化，或强大的多模态处理能力）进行了专门的设计与优化。本章旨在对这些现代 MoE 系统进行系统性分类，并揭示其背后独特的设计思想。</p>
-<h3 id="41-稀疏-moe-架构-sparse-moe-architectures">
-  4.1 稀疏 MoE 架构 (Sparse MoE Architectures)
-  <a class="anchor" href="#41-%e7%a8%80%e7%96%8f-moe-%e6%9e%b6%e6%9e%84-sparse-moe-architectures">#</a>
-</h3>
+<h3 id="41-稀疏-moe-架构-sparse-moe-architectures">4.1 稀疏 MoE 架构 (Sparse MoE Architectures)<a class="anchor" href="#41-%e7%a8%80%e7%96%8f-moe-%e6%9e%b6%e6%9e%84-sparse-moe-architectures">#</a></h3>
 <p>这类架构是 MoE 的主流形式，其核心特性是每个输入仅激活一小部分专家，从而在实现巨大参数扩展的同时保持计算成本的可控性。</p>
 <ul>
 <li><strong>代表模型:</strong> Switch Transformer, GLaM, Mixtral-8x7B</li>
 <li><strong>关键属性与适用场景:</strong> 它们采用 top-k 令牌路由机制，确保每个令牌只由少数几个专家处理。这种稀疏激活的特性使得它们成为进行大规模语言模型预训练的理想选择，因为它们能够以相对较低的计算预算训练出参数量极大的模型。</li>
 </ul>
-<h3 id="42-稠密-混合-moe-架构-densehybrid-moe-architectures">
-  4.2 稠密-混合 MoE 架构 (Dense–Hybrid MoE Architectures)
-  <a class="anchor" href="#42-%e7%a8%a0%e5%af%86-%e6%b7%b7%e5%90%88-moe-%e6%9e%b6%e6%9e%84-densehybrid-moe-architectures">#</a>
-</h3>
+<h3 id="42-稠密-混合-moe-架构-densehybrid-moe-architectures">4.2 稠密-混合 MoE 架构 (Dense–Hybrid MoE Architectures)<a class="anchor" href="#42-%e7%a8%a0%e5%af%86-%e6%b7%b7%e5%90%88-moe-%e6%9e%b6%e6%9e%84-densehybrid-moe-architectures">#</a></h3>
 <p>这类架构巧妙地将稀疏的 MoE 层与传统的稠密 Transformer 模块相结合，旨在同时利用两者的优势。</p>
 <ul>
 <li><strong>代表模型:</strong> T5-MoE, DeepSeek-V2</li>
 <li><strong>关键属性与适用场景:</strong> 通常，这类模型会在网络的特定部分（如较深的层或专门的前馈网络层）嵌入 MoE 模块，而其他部分（如注意力层）则保持稠密。这种混合设计保留了稠密模型训练的稳定性，同时利用 MoE 的稀疏性来有效扩展模型的容量，实现了稳定性与效率的平衡。</li>
 </ul>
-<h3 id="43-层级化与结构化-moe-架构-hierarchical-and-structured-moe-architectures">
-  4.3 层级化与结构化 MoE 架构 (Hierarchical and Structured MoE Architectures)
-  <a class="anchor" href="#43-%e5%b1%82%e7%ba%a7%e5%8c%96%e4%b8%8e%e7%bb%93%e6%9e%84%e5%8c%96-moe-%e6%9e%b6%e6%9e%84-hierarchical-and-structured-moe-architectures">#</a>
-</h3>
+<h3 id="43-层级化与结构化-moe-架构-hierarchical-and-structured-moe-architectures">4.3 层级化与结构化 MoE 架构 (Hierarchical and Structured MoE Architectures)<a class="anchor" href="#43-%e5%b1%82%e7%ba%a7%e5%8c%96%e4%b8%8e%e7%bb%93%e6%9e%84%e5%8c%96-moe-%e6%9e%b6%e6%9e%84-hierarchical-and-structured-moe-architectures">#</a></h3>
 <p>这类架构引入了多层次的路由结构，使专家能够以更具组织性的方式进行专业化分工。</p>
 <ul>
 <li><strong>代表模型:</strong> Hierarchical Mixture of Experts (HMoE), Sparse-Transformer++</li>
 <li><strong>关键属性与适用场景:</strong> 在层级化 MoE 中，可能存在一个高层级的“全局”路由器，负责将任务分配给一个专家组，然后再由组内的“局部”路由器选择最终的专家。这种多粒度的路由机制不仅提升了模型的效率，还有助于模型学习到不同抽象层次的知识，增强了模型的可解释性。</li>
 </ul>
-<h3 id="44-多模态与联合-moe-架构-multimodal-and-joint-moe-architectures">
-  4.4 多模态与联合 MoE 架构 (Multimodal and Joint MoE Architectures)
-  <a class="anchor" href="#44-%e5%a4%9a%e6%a8%a1%e6%80%81%e4%b8%8e%e8%81%94%e5%90%88-moe-%e6%9e%b6%e6%9e%84-multimodal-and-joint-moe-architectures">#</a>
-</h3>
+<h3 id="44-多模态与联合-moe-架构-multimodal-and-joint-moe-architectures">4.4 多模态与联合 MoE 架构 (Multimodal and Joint MoE Architectures)<a class="anchor" href="#44-%e5%a4%9a%e6%a8%a1%e6%80%81%e4%b8%8e%e8%81%94%e5%90%88-moe-%e6%9e%b6%e6%9e%84-multimodal-and-joint-moe-architectures">#</a></h3>
 <p>这类架构将 MoE 的原理扩展到处理多种数据模态（如文本、图像、音频）的场景中，通过共享专家或专门的路由机制实现跨模态的高效学习。</p>
 <ul>
 <li><strong>代表模型:</strong> Uni-MoE, Union of Experts</li>
 <li><strong>关键属性与适用场景:</strong> 在这些模型中，来自不同模态的令牌可以被路由到同一组共享的专家中（联合 MoE），或者通过分层路由进行 modality 融合。这不仅促进了跨模态知识的融合与对齐，还通过参数共享极大地提升了多模态大模型的扩展能力和泛化性能。</li>
 </ul>
-<h3 id="45-自适应与动态-moe-架构-adaptive-and-dynamic-moe-architectures">
-  4.5 自适应与动态 MoE 架构 (Adaptive and Dynamic MoE Architectures)
-  <a class="anchor" href="#45-%e8%87%aa%e9%80%82%e5%ba%94%e4%b8%8e%e5%8a%a8%e6%80%81-moe-%e6%9e%b6%e6%9e%84-adaptive-and-dynamic-moe-architectures">#</a>
-</h3>
+<h3 id="45-自适应与动态-moe-架构-adaptive-and-dynamic-moe-architectures">4.5 自适应与动态 MoE 架构 (Adaptive and Dynamic MoE Architectures)<a class="anchor" href="#45-%e8%87%aa%e9%80%82%e5%ba%94%e4%b8%8e%e5%8a%a8%e6%80%81-moe-%e6%9e%b6%e6%9e%84-adaptive-and-dynamic-moe-architectures">#</a></h3>
 <p>这类架构的核心思想是根据输入的复杂性或重要性，动态地调整计算资源的分配。</p>
 <ul>
 <li><strong>代表模型:</strong> AdaMoE, Expert Choice Routing (EC-MoE)</li>
 <li><strong>关键属性与适用场景:</strong> 例如，AdaMoE 引入了“空专家”（null expert）的概念，对于简单或不重要的令牌，可以选择跳过专家计算，从而节省算力。而 Expert Choice 路由则反转了路由方向，让专家主动选择它们想要处理的令牌，这不仅能实现更好的负载均衡，还能促进更具语义一致性的专家专业化。这类架构的目标是让计算开销与信息复杂性相匹配。</li>
 </ul>
-<h3 id="现代-moe-架构概览">
-  现代 MoE 架构概览
-  <a class="anchor" href="#%e7%8e%b0%e4%bb%a3-moe-%e6%9e%b6%e6%9e%84%e6%a6%82%e8%a7%88">#</a>
-</h3>
+<h3 id="现代-moe-架构概览">现代 MoE 架构概览<a class="anchor" href="#%e7%8e%b0%e4%bb%a3-moe-%e6%9e%b6%e6%9e%84%e6%a6%82%e8%a7%88">#</a></h3>
 <p>下表对上述现代 MoE 架构的关键特性进行了总结：</p>
 <table>
   <thead>
@@ -2748,15 +3509,9 @@ https://github.com/alex-shpak/hugo-book
   </tbody>
 </table>
 <p>综上所述，现代 MoE 系统正在从简单的令牌路由器演变为复杂的、层级化的、多模态的、自适应的专家生态系统。这种演进凸显了 MoE 架构在构建下一代人工智能系统中的核心地位。而这一切演进的背后，都离不开路由机制本身的不断创新。</p>
-<h2 id="50-高级路由机制超越传统令牌分配">
-  5.0 高级路由机制：超越传统令牌分配
-  <a class="anchor" href="#50-%e9%ab%98%e7%ba%a7%e8%b7%af%e7%94%b1%e6%9c%ba%e5%88%b6%e8%b6%85%e8%b6%8a%e4%bc%a0%e7%bb%9f%e4%bb%a4%e7%89%8c%e5%88%86%e9%85%8d">#</a>
-</h2>
+<h2 id="50-高级路由机制超越传统令牌分配">5.0 高级路由机制：超越传统令牌分配<a class="anchor" href="#50-%e9%ab%98%e7%ba%a7%e8%b7%af%e7%94%b1%e6%9c%ba%e5%88%b6%e8%b6%85%e8%b6%8a%e4%bc%a0%e7%bb%9f%e4%bb%a4%e7%89%8c%e5%88%86%e9%85%8d">#</a></h2>
 <p>路由（Routing）是专家混合模型架构的灵魂，它决定了信息如何在庞大的专家网络中流动。路由机制的每一次演进，都直接推动了 MoE 模型在性能和效率上的飞跃。传统的 top-k 路由虽然开创了稀疏 MoE 的时代，但其固有的负载不均衡和忽略令牌间关系的局限性也日益凸显。本章将探讨两种超越传统范式的先进路由机制：Expert Choice 路由和结构化路由，它们分别从不同的维度重新定义了令牌与专家之间的交互方式。</p>
-<h3 id="51-expert-choice-路由反转选择方向">
-  5.1 Expert Choice 路由：反转选择方向
-  <a class="anchor" href="#51-expert-choice-%e8%b7%af%e7%94%b1%e5%8f%8d%e8%bd%ac%e9%80%89%e6%8b%a9%e6%96%b9%e5%90%91">#</a>
-</h3>
+<h3 id="51-expert-choice-路由反转选择方向">5.1 Expert Choice 路由：反转选择方向<a class="anchor" href="#51-expert-choice-%e8%b7%af%e7%94%b1%e5%8f%8d%e8%bd%ac%e9%80%89%e6%8b%a9%e6%96%b9%e5%90%91">#</a></h3>
 <p>Expert Choice（EC）路由机制通过一个简单而深刻的变革，从根本上解决了传统路由中的负载均衡难题。其核心思想是<strong>将路由的选择方向从“令牌选择专家”反转为“专家选择令牌”</strong>。</p>
 <p>在传统路由中，每个令牌独立地通过门控网络选择最适合自己的专家，这常常导致某些“受欢迎”的专家被过度选择，而另一些则被冷落。EC 路由则颠覆了这一流程：</p>
 <ol>
@@ -2774,10 +3529,7 @@ https://github.com/alex-shpak/hugo-book
 <li><strong>从机制上消除令牌丢弃:</strong> 传统 top-k 路由中因专家容量溢出而导致的令牌丢弃问题，在 EC 路由中被根本性地解决了。因为每个专家的负载由其自身预设的容量决定，从机制上避免了过载情况的发生。</li>
 </ul>
 <p>通过这种设计，EC 路由直接解决了在第 8.0 节中将要讨论的“训练不稳定与负载不均衡”以及“模型容量的未充分利用”等核心局限性。</p>
-<h3 id="52-结构化与层级化路由捕捉更高阶关系">
-  5.2 结构化与层级化路由：捕捉更高阶关系
-  <a class="anchor" href="#52-%e7%bb%93%e6%9e%84%e5%8c%96%e4%b8%8e%e5%b1%82%e7%ba%a7%e5%8c%96%e8%b7%af%e7%94%b1%e6%8d%95%e6%8d%89%e6%9b%b4%e9%ab%98%e9%98%b6%e5%85%b3%e7%b3%bb">#</a>
-</h3>
+<h3 id="52-结构化与层级化路由捕捉更高阶关系">5.2 结构化与层级化路由：捕捉更高阶关系<a class="anchor" href="#52-%e7%bb%93%e6%9e%84%e5%8c%96%e4%b8%8e%e5%b1%82%e7%ba%a7%e5%8c%96%e8%b7%af%e7%94%b1%e6%8d%95%e6%8d%89%e6%9b%b4%e9%ab%98%e9%98%b6%e5%85%b3%e7%b3%bb">#</a></h3>
 <p>传统路由机制的另一个核心局限是它将每个令牌视为独立的决策单元，完全忽略了令牌之间存在的丰富语义和结构关系（例如，一句话中的词语或一张图片中的邻近像素块）。为了克服这一局限，研究者们开始探索从独立的“令牌级路由”转向更具上下文感知能力的“结构感知路由”。</p>
 <p>以下是几种前沿的结构化路由范式：</p>
 <ul>
@@ -2786,24 +3538,15 @@ https://github.com/alex-shpak/hugo-book
 <li><strong>基于图与注意力的路由 (Graph- and Attention-Based Routing):</strong> 最新的研究开始利用令牌间的图结构或注意力关系来指导路由决策。例如，Nguyen et al. (2025) 提出构建一个“令牌图”，其中节点是令牌，边代表它们之间的语义或句法关联。路由决策可以被建模为在这个图上的消息传递过程，使得每个令牌的路由选择都能考虑到其邻近令牌的信息。这种方法使得路由决策更具上下文感知能力，能够捕捉到更复杂的语言结构。</li>
 </ul>
 <p>总而言之，高级路由机制的出现，正推动 MoE 架构中的路由决策从纯粹的统计匹配，转变为一个更加智能、更具语义驱动的决策过程。这种转变不仅提升了模型性能，也为 MoE 在更复杂的应用场景中的部署铺平了道路，例如在 Transformer 的其他核心模块中的应用。</p>
-<h2 id="60-moe-架构的扩展与实现">
-  6.0 MoE 架构的扩展与实现
-  <a class="anchor" href="#60-moe-%e6%9e%b6%e6%9e%84%e7%9a%84%e6%89%a9%e5%b1%95%e4%b8%8e%e5%ae%9e%e7%8e%b0">#</a>
-</h2>
+<h2 id="60-moe-架构的扩展与实现">6.0 MoE 架构的扩展与实现<a class="anchor" href="#60-moe-%e6%9e%b6%e6%9e%84%e7%9a%84%e6%89%a9%e5%b1%95%e4%b8%8e%e5%ae%9e%e7%8e%b0">#</a></h2>
 <p>专家混合模型的应用潜力已不再局限于传统的 MLP（多层感知机）层。随着研究的深入，其核心的条件计算原理正被创造性地扩展到 Transformer 架构的其他核心组件中，以期在更广泛的层面提升模型的表示多样性与计算效率。与此同时，为了在硬件层面支撑起这些庞大的 MoE 模型，一种专门的分布式实现技术——专家并行主义——也应运而生。本章将探讨 MoE 原理的架构扩展，并分析其关键的系统实现技术。</p>
-<h3 id="61-超越-mlp-层moe-在注意力与其他模块中的应用">
-  6.1 超越 MLP 层：MoE 在注意力与其他模块中的应用
-  <a class="anchor" href="#61-%e8%b6%85%e8%b6%8a-mlp-%e5%b1%82moe-%e5%9c%a8%e6%b3%a8%e6%84%8f%e5%8a%9b%e4%b8%8e%e5%85%b6%e4%bb%96%e6%a8%a1%e5%9d%97%e4%b8%ad%e7%9a%84%e5%ba%94%e7%94%a8">#</a>
-</h3>
+<h3 id="61-超越-mlp-层moe-在注意力与其他模块中的应用">6.1 超越 MLP 层：MoE 在注意力与其他模块中的应用<a class="anchor" href="#61-%e8%b6%85%e8%b6%8a-mlp-%e5%b1%82moe-%e5%9c%a8%e6%b3%a8%e6%84%8f%e5%8a%9b%e4%b8%8e%e5%85%b6%e4%bb%96%e6%a8%a1%e5%9d%97%e4%b8%ad%e7%9a%84%e5%ba%94%e7%94%a8">#</a></h3>
 <p>将 MoE 扩展到非 MLP 组件的主要动机在于，Transformer 的不同部分负责不同的功能，对专业化的需求也各不相同。通过在更多组件中引入专家，可以使模型在处理不同类型信息时，能够调用更多样化的、专门化的计算单元。</p>
 <ul>
 <li><strong>注意力层 (MoE in Attention Layers):</strong> 注意力机制是 Transformer 的核心，但传统的自注意力（self-attention）在处理所有令牌时都使用相同的参数。为了引入专业化，研究者提出了**“注意力混合 (Mixture-of-Attention, MoA)”**的概念。其核心思想是用一组专业的“注意力专家”来替代单一的自注意力机制。每个注意力专家都有自己独特的查询（Query）和输出（Output）投影矩阵，但通常共享键（Key）和值（Value）投影矩阵以控制参数量。路由网络会根据每个令牌的特性，为其选择最合适的注意力专家组合。这使得模型能够学习到多种不同的注意力模式，例如，某些专家可能专注于捕捉局部句法关系，而另一些则可能更擅长识别长距离的语义依赖。</li>
 <li><strong>多模态编码器与连接器 (MoE in Modality Encoders and Connectors):</strong> 在处理图像、文本等多种数据模态的大型视觉语言模型（LVLM）中，MoE 也展现出巨大的潜力。像 <strong>CuMo</strong> (Li et al., 2024) 和 <strong>MoE-LLaVA</strong> 等前沿模型，已成功将 MoE 模块集成到<strong>视觉编码器</strong>和连接视觉与语言模块的<strong>跨模态连接器</strong>中。在视觉编码器中引入 MoE，可以让不同的专家专注于识别不同类型的视觉特征（如纹理、形状、物体等）。在跨模态连接器中应用 MoE，则可以帮助模型学习到更丰富、更精准的视觉-语言对齐方式。实验证明，这种做法能有效提升模型在复杂视觉问答和指令遵循任务上的表现。</li>
 </ul>
-<h3 id="62-专家并行主义-expert-parallelism">
-  6.2 专家并行主义 (Expert Parallelism)
-  <a class="anchor" href="#62-%e4%b8%93%e5%ae%b6%e5%b9%b6%e8%a1%8c%e4%b8%bb%e4%b9%89-expert-parallelism">#</a>
-</h3>
+<h3 id="62-专家并行主义-expert-parallelism">6.2 专家并行主义 (Expert Parallelism)<a class="anchor" href="#62-%e4%b8%93%e5%ae%b6%e5%b9%b6%e8%a1%8c%e4%b8%bb%e4%b9%89-expert-parallelism">#</a></h3>
 <p>专家并行主义（Expert Parallelism, EP）是为高效训练和部署大规模 MoE 模型而设计的一种特定的<strong>模型并行</strong>策略。它的核心思想是将 MoE 层中的不同专家子网络分布到不同的计算设备（如多个 GPU）上。</p>
 <p>与传统的并行策略相比，专家并行有其独特性：</p>
 <ul>
@@ -2821,15 +3564,9 @@ https://github.com/alex-shpak/hugo-book
 </ul>
 <p>在专家并行的实现中，通信是关键环节。当一个设备上的令牌需要由另一个设备上的专家处理时，它们之间需要进行数据交换。这个过程依赖于一种高效的**“all-to-all”**通信模式，即每个设备都需要向所有其他设备发送一部分数据（发往对应专家的令牌），并从所有其他设备接收一部分数据（由本地专家处理的令牌）。这种通信模式对网络带宽要求极高，也是 MoE 训练中的主要性能瓶颈之一。</p>
 <p>总而言之，MoE 的应用边界正在从架构层面到系统实现层面不断拓宽，持续的创新使其能够应对更大规模、更复杂的挑战。而这一切成功的背后，都离不开一个核心机制——专家专业化。</p>
-<h2 id="70-专家专业化分析">
-  7.0 专家专业化分析
-  <a class="anchor" href="#70-%e4%b8%93%e5%ae%b6%e4%b8%93%e4%b8%9a%e5%8c%96%e5%88%86%e6%9e%90">#</a>
-</h2>
+<h2 id="70-专家专业化分析">7.0 专家专业化分析<a class="anchor" href="#70-%e4%b8%93%e5%ae%b6%e4%b8%93%e4%b8%9a%e5%8c%96%e5%88%86%e6%9e%90">#</a></h2>
 <p>专家混合模型成功的核心机制之一，是其能够在训练过程中自发地形成“专家专业化”（Expert Specialization）现象。这意味着，尽管所有专家在初始化时是相同的，但随着训练的进行，它们会逐渐学习并专注于处理不同类型的数据、模式或任务。这种涌现出的分工协作，是 MoE 能够以较低的计算成本实现强大性能的关键。本章将通过理论解释和具体模型案例，分析专家专业化是如何形成的，以及它在实践中表现出的具体模式。</p>
-<h3 id="71-专业化的形成机制">
-  7.1 专业化的形成机制
-  <a class="anchor" href="#71-%e4%b8%93%e4%b8%9a%e5%8c%96%e7%9a%84%e5%bd%a2%e6%88%90%e6%9c%ba%e5%88%b6">#</a>
-</h3>
+<h3 id="71-专业化的形成机制">7.1 专业化的形成机制<a class="anchor" href="#71-%e4%b8%93%e4%b8%9a%e5%8c%96%e7%9a%84%e5%bd%a2%e6%88%90%e6%9c%ba%e5%88%b6">#</a></h3>
 <p>在一篇名为《Towards Understanding the Mixture-of-Experts Layer in Deep Learning》的研究中，研究者通过一个巧妙的“玩具实验”直观地展示了专家专业化的形成过程。实验设置了一个包含四个明显数据簇的二元分类问题，并使用一个拥有四个专家的 MoE 模型来解决它。</p>
 <ul>
 <li><strong>初始阶段：</strong> 在训练开始时，所有专家的参数都是随机初始化的，门控网络（路由器）也将输入数据近似随机地分配给各个专家。此时，专家之间没有明显的区别，它们的处理能力也基本相同。</li>
@@ -2838,20 +3575,14 @@ https://github.com/alex-shpak/hugo-book
 <li><strong>最终状态：</strong> 经过充分训练后，模型达到一个稳定状态：四个专家与四个数据簇之间几乎形成了一一对应的关系。每个专家都成为了处理特定数据簇的“专家”，而门行网络则演变成一个高效的“聚类器”和“调度员”，负责识别输入数据属于哪个簇，并将其精确地导向对应的专家。</li>
 </ul>
 <p>这个实验揭示了，专家专业化并非预先设定，而是在训练数据、非线性激活函数和门控网络的共同作用下，从随机状态中自发涌现出的一种有序结构。</p>
-<h3 id="72-案例分析mixtral-与-moe-llava">
-  7.2 案例分析：Mixtral 与 MoE-LLaVA
-  <a class="anchor" href="#72-%e6%a1%88%e4%be%8b%e5%88%86%e6%9e%90mixtral-%e4%b8%8e-moe-llava">#</a>
-</h3>
+<h3 id="72-案例分析mixtral-与-moe-llava">7.2 案例分析：Mixtral 与 MoE-LLaVA<a class="anchor" href="#72-%e6%a1%88%e4%be%8b%e5%88%86%e6%9e%90mixtral-%e4%b8%8e-moe-llava">#</a></h3>
 <p>在真实世界的大规模 MoE 模型中，专家专业化的模式更加复杂和微妙。</p>
 <ul>
 <li><strong>Mixtral 的路由分析:</strong> Mistral AI 对其开源模型 Mixtral 8x7B 的路由行为进行了深入分析，得出了一个有趣的结论：Mixtral 的专家们表现出的是显著的**“句法专业化”**而非“语义专业化”。这意味着，专家并非根据输入的主题（如生物、哲学或数学）来进行分工，而是根据输入的句法结构。例如，特定的标点符号、代码中的缩进或某种特定的语法结构（如 JSON 格式的括号），无论出现在什么主题的文本中，都倾向于被路由到固定的几个专家。这表明模型可能学会了将语言结构的基础“解析”工作委托给特定专家，从而释放其他专家的容量以专注于更高层次的语义处理，这是一种高效的资源分配策略。</li>
 <li><strong>MoE-LLaVA 的专家负载与偏好:</strong> 在多模态模型 MoE-LLaVA 中，研究者也观察到了专家专业化的独特模式。他们发现，在网络的不同深度上，专家的活跃程度（负载）是不同的。在较浅的层，几个专家协同工作；而在较深的层，则可能由某个专家主导计算。更有趣的是，尽管模型同时处理文本和图像两种模态的数据，但分析显示，<strong>专家并未对特定模态表现出明显的偏好</strong>。文本令牌和图像令牌在专家间的路由分布高度相似。这表明，MoE-LLaVA 的专家学习到的是更抽象、跨模态的通用知识，而不是专门处理单一模态的知识，这恰恰反映了其强大的多模态融合与处理能力。</li>
 </ul>
 <p>综上所述，专家专业化是 MoE 实现高效学习的关键现象，但其具体的形成机制和表现模式在不同模型和任务中可能存在差异，这仍然是一个活跃且富有启发性的研究领域。理解了其优势所在，我们同样需要客观审视 MoE 架构所面临的局限性。</p>
-<h2 id="80-moe-架构的局限性与挑战">
-  8.0 MoE 架构的局限性与挑战
-  <a class="anchor" href="#80-moe-%e6%9e%b6%e6%9e%84%e7%9a%84%e5%b1%80%e9%99%90%e6%80%a7%e4%b8%8e%e6%8c%91%e6%88%98">#</a>
-</h2>
+<h2 id="80-moe-架构的局限性与挑战">8.0 MoE 架构的局限性与挑战<a class="anchor" href="#80-moe-%e6%9e%b6%e6%9e%84%e7%9a%84%e5%b1%80%e9%99%90%e6%80%a7%e4%b8%8e%e6%8c%91%e6%88%98">#</a></h2>
 <p>虽然专家混合模型（MoE）通过条件计算带来了模型规模与效率上的革命性突破，但采用该架构也伴随着一系列独特的、系统性的挑战。这些局限性不仅增加了模型训练和部署的复杂性，也对硬件基础设施提出了更高的要求。为研究人员和工程师提供一个全面的风险视角，本章将客观、系统地评估 MoE 的主要局限性。</p>
 <ul>
 <li><strong>训练不稳定与负载不均衡</strong> 这是 MoE 架构最核心的挑战之一。由于路由决策是动态的，很容易出现部分专家被过度使用，而其他专家则长期闲置的“负载不均衡”现象。这不仅会导致优化过程困难，训练不稳定，还可能引发“专家崩溃”（expert collapse），即未被充分训练的专家无法学习到任何有效知识，从而浪费了大量的模型参数。虽然通过辅助负载均衡损失等方法可以缓解该问题，但实现完美的均衡仍然非常困难。</li>
@@ -2862,25 +3593,16 @@ https://github.com/alex-shpak/hugo-book
 <li><strong>高显存 (VRAM) 与内存驻留需求</strong> 这是一个与稀疏计算优势形成鲜明对比的悖论。尽管在计算时是稀疏的，但在推理部署时，<strong>所有专家的参数通常必须同时加载到显存（VRAM）中</strong>。这是因为路由决策是实时的，系统无法预知下一个令牌将被分配给哪个专家，因此必须让所有专家都处于“待命”状态。这导致 MoE 模型的显存占用与其总参数量成正比，对硬件的内存容量提出了极高的要求。这正是第 6.2 节中讨论的专家并行（Expert Parallelism）所带来的根本性权衡：EP 通过将专家分布到多个设备上，实现了训练时参数规模的扩展，但这种分布式特性也意味着在推理时，所有专家必须同时驻留在内存中，从而造成了巨大的推理部署瓶颈。</li>
 </ul>
 <p>克服上述这些局限性是当前 MoE 研究的前沿方向。接下来，我们将通过分析成功的 MoE 模型案例，来了解这些挑战在实践中是如何被有效管理和权衡的。</p>
-<h2 id="90-知名-moe-模型案例分析">
-  9.0 知名 MoE 模型案例分析
-  <a class="anchor" href="#90-%e7%9f%a5%e5%90%8d-moe-%e6%a8%a1%e5%9e%8b%e6%a1%88%e4%be%8b%e5%88%86%e6%9e%90">#</a>
-</h2>
+<h2 id="90-知名-moe-模型案例分析">9.0 知名 MoE 模型案例分析<a class="anchor" href="#90-%e7%9f%a5%e5%90%8d-moe-%e6%a8%a1%e5%9e%8b%e6%a1%88%e4%be%8b%e5%88%86%e6%9e%90">#</a></h2>
 <p>理论的探讨和挑战的分析最终都需要在实际的模型中得到验证和体现。专家混合模型架构的真正影响力，体现在它如何赋能那些定义了行业标杆的旗舰级模型。本章将剖析两款具有里程碑意义的 MoE 模型——神秘的 GPT-4 和开源的 Mixtral 8x7B，以揭示 MoE 架构在真实世界中的设计选择、性能优势及其带来的权衡。</p>
-<h3 id="91-gpt-4开启大规模-moe-时代">
-  9.1 GPT-4：开启大规模 MoE 时代
-  <a class="anchor" href="#91-gpt-4%e5%bc%80%e5%90%af%e5%a4%a7%e8%a7%84%e6%a8%a1-moe-%e6%97%b6%e4%bb%a3">#</a>
-</h3>
+<h3 id="91-gpt-4开启大规模-moe-时代">9.1 GPT-4：开启大规模 MoE 时代<a class="anchor" href="#91-gpt-4%e5%bc%80%e5%90%af%e5%a4%a7%e8%a7%84%e6%a8%a1-moe-%e6%97%b6%e4%bb%a3">#</a></h3>
 <p>尽管 OpenAI 从未正式公布 GPT-4 的详细架构，但根据业界广泛流传且可信度较高的信息，GPT-4 被认为是一个大规模的专家混合模型，其设计开启了 MoE 在商业化顶级模型中应用的时代。</p>
 <ul>
 <li>根据业界的推测，GPT-4 可能是一个拥有 <strong>16 个专家</strong>的 MoE 模型。每个专家自身的参数量巨大（可能约为 111B），再加上共享的注意力参数，使得模型的<strong>总参数量达到了约 1.8 万亿</strong>。这种前所未有的参数规模是其强大能力的基础。</li>
 <li>MoE 架构的核心优势在于，它使 GPT-4 能够在保持顶级性能的同时，将计算成本控制在可接受的范围内。据估计，在每次前向传播（即生成一个 token）中，GPT-4 仅需激活其中的 <strong>2 个专家</strong>，涉及的计算参数量约为 <strong>280B</strong>。这一数字远低于一个同等规模的稠密模型所需的计算量（1.8T），从而实现了计算效率与模型能力的解耦。</li>
 <li>然而，这种架构也带来了权衡。在推理服务中，由于并非模型的所有部分都被每个请求所利用，如何高效地管理计算资源、最大化硬件利用率成为一个巨大的工程挑战。这也解释了为何 GPT-4 的推理成本相较于前代模型显著增加。</li>
 </ul>
-<h3 id="92-mixtral-8x7b开源-moe-的标杆">
-  9.2 Mixtral 8x7B：开源 MoE 的标杆
-  <a class="anchor" href="#92-mixtral-8x7b%e5%bc%80%e6%ba%90-moe-%e7%9a%84%e6%a0%87%e6%9d%86">#</a>
-</h3>
+<h3 id="92-mixtral-8x7b开源-moe-的标杆">9.2 Mixtral 8x7B：开源 MoE 的标杆<a class="anchor" href="#92-mixtral-8x7b%e5%bc%80%e6%ba%90-moe-%e7%9a%84%e6%a0%87%e6%9d%86">#</a></h3>
 <p>如果说 GPT-4 验证了 MoE 在闭源商业模型中的可行性，那么由 Mistral AI 发布的 Mixtral 8x7B 则为开源社区带来了 MoE 架构的标杆之作，极大地推动了该技术的普及和研究。</p>
 <ul>
 <li>Mixtral 8x7B 是一个拥有 <strong>8 个专家</strong>的开源 MoE 模型，其中每个专家的核心参数规模约为 7B。在每个 Transformer 层的解码过程中，其路由器会为每个 token <strong>选择 2 个最合适的专家</strong>进行计算，然后将它们的输出进行组合。</li>
@@ -2888,10 +3610,7 @@ https://github.com/alex-shpak/hugo-book
 <li>对 Mixtral 的分析还揭示了其内部专家已展现出明显的<strong>专业化分工</strong>。研究发现，其路由器能够智能地为不同的输入选择合适的专家组合来共同回答问题，证明了 MoE 架构中专家协作机制的有效性。</li>
 </ul>
 <p>GPT-4 和 Mixtral 8x7B 这两个成功案例，从闭源和开源两个维度共同证明了专家混合模型架构在当前人工智能发展阶段的巨大潜力和核心地位。它们的设计哲学和实践经验，为下一代更强大、更高效的 AI 模型的设计提供了宝贵的指引。</p>
-<h2 id="100-总结与未来展望">
-  10.0 总结与未来展望
-  <a class="anchor" href="#100-%e6%80%bb%e7%bb%93%e4%b8%8e%e6%9c%aa%e6%9d%a5%e5%b1%95%e6%9c%9b">#</a>
-</h2>
+<h2 id="100-总结与未来展望">10.0 总结与未来展望<a class="anchor" href="#100-%e6%80%bb%e7%bb%93%e4%b8%8e%e6%9c%aa%e6%9d%a5%e5%b1%95%e6%9c%9b">#</a></h2>
 <p>专家混合模型（MoE）架构，以其独特的<strong>条件计算</strong>范式，为现代人工智能的发展提供了一条在计算资源有限的现实下，通往更强大、更高效模型的关键路径。其核心价值在于，通过稀疏激活一小部分专门化的“专家”，实现了模型参数规模与计算成本之间的解耦，为构建前所未有的超大规模模型打开了大门。</p>
 <p>本文档系统性地梳理了 MoE 架构的全貌。我们从其“分而治之”的核心原理出发，追溯了它从早期理论到被 Switch Transformer 等模型发扬光大的发展历程。我们深入探讨了实施 MoE 所面临的三大核心技术挑战——<strong>负载均衡、专家容量和令牌丢弃</strong>——并分析了相应的解决方案。此外，我们还对现代 MoE 架构进行了分类，揭示了从稀疏、混合到层级化、多模态的多样化设计，并探讨了 <strong>Expert Choice</strong> 和<strong>结构化路由</strong>等高级路由机制的演进。</p>
 <p>展望未来，MoE 架构的研究仍处于高速发展阶段，多个前沿方向预示着其未来的巨大潜力：</p>
@@ -2901,10 +3620,7 @@ https://github.com/alex-shpak/hugo-book
 <li><strong>向新领域的应用拓展:</strong> 目前，MoE 的成功主要集中在自然语言处理和计算机视觉领域。未来，将 MoE 的思想和架构应用于更广泛的领域，如<strong>强化学习、图神经网络、表格数据分析</strong>等，具有巨大的潜力。在这些领域，数据同样具有异构性和复杂性，非常适合利用 MoE 的专业化能力来提升模型性能。</li>
 </ol>
 <p>总而言之，专家混合模型不仅仅是一种技术架构，更代表了一种设计哲学：在有限的计算预算下，通过智能化、专业化的资源调配，实现智能的最大化。随着研究的不断深入和技术的持续创新，MoE 范式必将继续推动人工智能的边界，引领我们走向一个更加智能、高效且可扩展的未来。</p>
-<h2 id="参考">
-  参考
-  <a class="anchor" href="#%e5%8f%82%e8%80%83">#</a>
-</h2>
+<h2 id="参考">参考<a class="anchor" href="#%e5%8f%82%e8%80%83">#</a></h2>
 <p><a href="https://aman.ai/primers/ai/mixture-of-experts/">MoE</a>   notebookLLM 总结</p>
 </article>
  
@@ -2914,36 +3630,72 @@ https://github.com/alex-shpak/hugo-book
         
   <div class="flex flex-wrap justify-between">
 
+<div>
 
+</div>
 
+<div>
 
+</div>
 
 </div>
 
 
 
-  <script>(function(){function e(e){const t=window.getSelection(),n=document.createRange();n.selectNodeContents(e),t.removeAllRanges(),t.addRange(n)}document.querySelectorAll("pre code").forEach(t=>{t.addEventListener("click",function(){if(window.getSelection().toString())return;e(t.parentElement),navigator.clipboard&&navigator.clipboard.writeText(t.parentElement.textContent)})})})()</script>
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/www6vAlgo/docs/LLM/MOE/ModelMOECode/" class="flex align-center">
+        <img src="/www6vAlgo/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>(代码)MOE</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/www6vAlgo/docs/LLM/core/ScalingLaw/" class="flex align-center">
+        <span>Scaling Law</span>
+        <img src="/www6vAlgo/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
 
 
  
         
-      </footer>
-
-      
   
   <div class="book-comments">
 
 </div>
   
  
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
 
       <label for="menu-control" class="hidden book-menu-overlay"></label>
     </div>
 
     
-    <aside class="book-toc">
-      <div class="book-toc-content">
-        
+  
+  <aside class="book-toc">
+    <div class="book-toc-content">
+      
   
 <nav id="TableOfContents">
   <ul>
@@ -3006,15 +3758,24 @@ https://github.com/alex-shpak/hugo-book
 </nav>
 
 
+
+    </div>
+  </aside>
+  
  
-      </div>
-    </aside>
-    
   </main>
 
   
 </body>
 </html>
+
+
+
+
+
+
+
+
 
 
 
